@@ -1,0 +1,6 @@
+{
+  "name": "phone-remote",
+  "version": "0.2.0",
+  "description": "Follow open sessions from a phone page and answer their permission prompts there",
+  "license": "AGPL-3.0-or-later"
+}

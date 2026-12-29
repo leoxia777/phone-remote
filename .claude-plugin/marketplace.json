@@ -1,0 +1,5 @@
+{
+  "name": "phone-remote",
+  "owner": { "name": "phone-remote contributors" },
+  "plugins": [{ "name": "phone-remote", "source": "./plugin" }]
+}

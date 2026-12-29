@@ -1,0 +1,212 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>会话遥控</title>
+<style>
+:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#66706a;--line:#dde1dc;--me:#1f5c4a;--on-me:#fff;--warn:#9a5a00;--warn-bg:#fff6e6;--no:#a3322a}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#97a29b;--line:#313a35;--me:#2d7a63;--warn:#f0b659;--warn-bg:#2b2415;--no:#e58279}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}
+header{padding:max(12px,env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.top{display:flex;align-items:center;gap:10px;min-height:32px}
+.top h1{font-size:17px;line-height:1.35;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#state{font-size:14px;color:var(--dim);white-space:nowrap}
+#back{min-height:44px;margin:-6px 0 -6px -12px;padding:0 12px;border:0;background:none;color:var(--me);font-size:16px}
+#usage{display:flex;gap:16px;margin-top:8px;min-height:30px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+#usage div{flex:1}
+progress{display:block;width:100%;height:5px;margin-top:4px;accent-color:var(--me)}
+main{flex:1;overflow-y:auto}
+#list{margin:0;padding:0;list-style:none}
+#list button{display:block;width:100%;min-height:72px;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--card);text-align:left;font-weight:400}
+#list .line{display:flex;gap:10px;align-items:baseline}
+#list strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list span{font-size:14px;color:var(--dim);white-space:nowrap}
+#list .need{color:var(--warn);font-weight:600}
+#list p{margin:2px 0 0;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .off{opacity:.6}
+#empty{padding:48px 24px;text-align:center;color:var(--dim)}
+#log{padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:9px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.m.user{align-self:flex-end;background:var(--me);border-color:var(--me);color:var(--on-me)}
+.m small{display:block;opacity:.75;font-size:12px}
+.tool{color:var(--dim);font-size:13px;overflow-wrap:anywhere;padding-left:10px;border-left:2px solid var(--line)}
+.note{align-self:center;color:var(--dim);font-size:13px;text-align:center}
+#others{margin:12px 16px 0;border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
+#asks:empty{display:none}
+#asks{padding:12px 16px 0;max-height:55dvh;overflow-y:auto}
+.ask{background:var(--warn-bg);border:1px solid var(--warn);border-radius:14px;padding:14px;margin-bottom:12px}
+.ask h2{font-size:16px;margin:0 0 8px}
+.ask pre{margin:0 0 12px;padding:10px;background:var(--card);border-radius:8px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30dvh;overflow-y:auto}
+.row{display:flex;gap:10px}
+button{font:inherit;font-weight:600;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 18px}
+.row button{flex:1}
+.yes{background:var(--me);border-color:var(--me);color:var(--on-me)}
+.no{border-color:var(--no);color:var(--no)}
+button:disabled,textarea:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--warn);outline-offset:-2px}
+form{display:flex;gap:10px;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
+textarea{flex:1;min-width:0;font:inherit;min-height:46px;max-height:140px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><button id="back" hidden>返回</button><h1 id="title">会话</h1><span id="state" role="status">正在连接</span></div>
+  <div id="usage">额度会在下一次对话后显示</div>
+</header>
+<main id="main"><ul id="list"></ul><p id="empty" hidden>没有正在运行的会话。在电脑的 Claude App 里打开一个会话，它会出现在这里。</p><div id="log" aria-live="polite" hidden></div></main>
+<button id="others" hidden></button>
+<section id="asks" aria-label="等待批准"></section>
+<form id="form" hidden><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><button class="yes" id="send">发送</button></form>
+<script>
+const $ = id => document.getElementById(id)
+const KEY = location.hash.slice(1)
+const WINDOWS = { five_hour: '5 小时额度', seven_day: '7 天额度' }
+const FROM = { phone: '手机', composer: '电脑', sdk: '电脑', peer: '其他会话', 'peer-send-message': '其他会话', bridge: 'Remote Control', 'task-notification': '后台任务', 'scheduled-trigger': '定时任务' }
+const ANSWERS = { allow: '你在手机上同意了', deny: '你在手机上拒绝了', timeout: '手机没有回应，请在电脑上确认', elsewhere: '已在电脑上处理' }
+let boot = '', rev = 0, sessions = [], link = ''
+let open = history.state?.sid || null     // 正在看的会话
+const items = new Map()                   // 条目 id -> 条目
+const nodes = new Map()                   // 条目 id -> 当前会话里的节点
+
+const call = (path, body, more) => fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': KEY }, body: body && JSON.stringify(body), ...more })
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n }
+const setText = (n, text) => { if (n.textContent !== text) n.textContent = text }
+const status = s => !s.online ? '未运行' : s.asks ? '等你批准' : s.state === 'waiting' ? '等你回电脑处理' : s.state === 'busy' ? '进行中' : '空闲'
+const rank = s => !s.online ? 3 : s.asks || s.state === 'waiting' ? 0 : s.state === 'busy' ? 1 : 2
+
+function draw(i) {
+  if (i.kind === 'ask') return el('div', 'note', i.answer ? `${i.tool}：${ANSWERS[i.answer]}` : `${i.tool}：等你批准`)
+  if (i.kind === 'note') return el('div', 'note', i.text)
+  if (i.kind === 'tool') return el('div', 'tool', i.text)
+  const n = el('div', 'm ' + i.kind)
+  if (FROM[i.source]) n.append(el('small', '', FROM[i.source]))
+  n.append(document.createTextNode(i.text))
+  return n
+}
+function askCard(i) {
+  const box = el('div', 'ask'), row = el('div', 'row')
+  box.dataset.id = i.id
+  box.append(el('h2', '', `Claude 想使用 ${i.tool}`))
+  box.append(el('pre', '', typeof i.input?.command === 'string' ? i.input.command : JSON.stringify(i.input, null, 2)))
+  for (const [cls, label, decision] of [['no', '拒绝', 'deny'], ['yes', '同意', 'allow']]) {
+    const b = el('button', cls, label)
+    b.onclick = async () => {
+      row.querySelectorAll('button').forEach(x => { x.disabled = true })
+      const r = await call('/decide', { sid: i.sid, ask: i.ask, decision }).catch(() => null)
+      if (r?.ok) return
+      box.querySelector('h2').textContent = r ? '这个请求已经失效' : '没有送达，请重试'
+      if (!r) row.querySelectorAll('button').forEach(x => { x.disabled = false })
+    }
+    row.append(b)
+  }
+  box.append(row)
+  return box
+}
+
+let listed = '', order = []   // 列表开着时顺序不变，免得行移动后点错会话
+function renderList() {
+  const now = JSON.stringify([boot, sessions])
+  if (now === listed) return   // 没变化就不重画，免得吃掉正在点的那一下
+  listed = now
+  const keep = document.activeElement?.dataset?.sid
+  const fresh = sessions.filter(s => !order.includes(s.id)).sort((a, b) => rank(a) - rank(b) || b.at - a.at)
+  order.push(...fresh.map(s => s.id))
+  const rows = order.map(id => sessions.find(s => s.id === id)).filter(Boolean).map(s => {
+    const li = el('li'), b = el('button', s.online ? '' : 'off'), line = el('div', 'line')
+    b.dataset.sid = s.id
+    line.append(el('strong', '', s.title), el('span', s.online && rank(s) === 0 ? 'need' : '', status(s)))
+    b.append(line, el('p', '', s.last || s.folder))
+    b.onclick = () => { history.pushState({ sid: s.id }, ''); show(s.id) }
+    li.append(b); return li
+  })
+  $('list').replaceChildren(...rows)
+  if (keep) $('list').querySelector(`[data-sid="${CSS.escape(keep)}"]`)?.focus()
+  $('empty').hidden = rows.length > 0 || !boot
+}
+function renderLog() {
+  const main = $('main'), stick = main.scrollHeight - main.scrollTop - main.clientHeight < 90
+  const mine = [...items.values()].filter(i => i.sid === open).sort((a, b) => a.id - b.id)
+  const ids = new Set(mine.map(i => i.id))
+  for (const [id, n] of nodes) if (!ids.has(id)) { n.el.remove(); nodes.delete(id) }
+  for (const i of mine) {
+    const had = nodes.get(i.id)
+    if (had?.rev === i.rev) continue
+    const n = draw(i)
+    if (had) had.el.replaceWith(n); else $('log').append(n)
+    nodes.set(i.id, { el: n, rev: i.rev })
+  }
+  const waiting = mine.filter(i => i.kind === 'ask' && !i.answer), cards = new Map([...$('asks').children].map(c => [Number(c.dataset.id), c]))
+  for (const [id, c] of cards) if (!waiting.some(i => i.id === id)) c.remove()
+  for (const i of waiting) if (!cards.has(i.id)) $('asks').append(askCard(i))
+  if (stick) main.scrollTop = main.scrollHeight
+}
+function render() {
+  const s = sessions.find(x => x.id === open)
+  if (open && boot && !s) { open = null; history.replaceState(null, '') }
+  const inside = Boolean(open)
+  for (const id of ['back', 'log', 'form']) $(id).hidden = !inside
+  $('list').hidden = inside
+  $('usage').hidden = inside
+  setText($('title'), s?.title || '会话')
+  const asking = sessions.filter(x => x.online && x.asks).length
+  setText($('state'), link || (s ? status(s) : asking ? `${asking} 个等你批准` : ''))
+  $('text').placeholder = s ? `发给「${s.title}」` : ''
+  const others = sessions.filter(x => x.id !== open && x.online && x.asks).length
+  $('others').hidden = !(inside && others)
+  setText($('others'), `另有 ${others} 个会话等你批准`)
+  if (inside) { $('empty').hidden = true; $('text').disabled = $('send').disabled = !s?.online; renderLog() }
+  else { $('asks').replaceChildren(); renderList() }
+}
+function show(sid) {
+  order = []; listed = ''
+  open = sid; nodes.clear(); $('log').replaceChildren(); $('asks').replaceChildren(); $('text').value = ''
+  render(); $('main').scrollTop = sid ? $('main').scrollHeight : 0
+}
+function drawUsage(usage) {
+  if (!usage.some(l => WINDOWS[l.kind])) return
+  $('usage').replaceChildren(...usage.filter(l => WINDOWS[l.kind]).map(l => {
+    const d = el('div', '', `${WINDOWS[l.kind]} ${l.percentUsed}%`), p = el('progress')
+    p.max = 100; p.value = l.percentUsed; p.setAttribute('aria-label', WINDOWS[l.kind]); d.append(p); return d
+  }))
+}
+const visible = () => document.hidden ? new Promise(go => document.addEventListener('visibilitychange', () => go(), { once: true })) : null
+
+async function loop() {
+  for (;;) {
+    await visible()
+    try {
+      const r = await call(`/feed?boot=${boot}&after=${rev}`)
+      if (r.status === 403) { link = '链接无效'; render(); return }
+      const f = await r.json()
+      if (f.boot !== boot) { items.clear(); boot = f.boot }
+      rev = f.rev; sessions = f.sessions; link = ''
+      let isNewAsk = false
+      for (const i of f.items) { if (i.kind === 'ask' && !i.answer && !items.has(i.id)) isNewAsk = true; items.set(i.id, i) }
+      const first = new Map(sessions.map(s => [s.id, s.first]))
+      for (const i of items.values()) if (!first.has(i.sid) || i.id < first.get(i.sid)) items.delete(i.id)
+      if (isNewAsk && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(120)
+      drawUsage(f.usage); render()
+    } catch { link = '连不上电脑'; render(); await new Promise(go => setTimeout(go, 2000)) }
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) call('/away', {}, { keepalive: true }).catch(() => {}) })
+addEventListener('popstate', e => show(e.state?.sid || null))
+$('back').onclick = () => history.state?.sid ? history.back() : show(null)
+$('others').onclick = () => { history.replaceState(null, ''); show(null) }
+$('form').onsubmit = async e => {
+  e.preventDefault()
+  const text = $('text').value.trim(); if (!text) return
+  $('send').disabled = true
+  const r = await call('/send', { sid: open, text }).catch(() => null)
+  $('send').disabled = false
+  if (r?.ok) $('text').value = ''; else { link = '没有送达，请重试'; render() }
+}
+render(); loop()
+</script>
+</body>
+</html>
