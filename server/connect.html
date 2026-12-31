@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连接手机</title>
+<style>
+:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#66706a;--line:#dde1dc}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#97a29b;--line:#313a35}}
+body{margin:0 auto;padding:40px 24px;max-width:760px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 12px}
+.dim{color:var(--dim)}
+.cards{display:flex;flex-wrap:wrap;gap:16px;margin:24px 0}
+section{flex:1 1 260px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+svg{display:block;width:100%;max-width:260px;border-radius:8px}
+section p{margin:12px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+.code{font:600 28px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px}
+</style>
+</head>
+<body>
+<h1>连接手机</h1>
+<p class="dim">用手机的相机扫码，在浏览器里打开后“添加到主屏幕”，以后点图标就能进。</p>
+<div class="cards">{{cards}}</div>
+<h2>连接码</h2>
+<div class="code">{{code}}</div>
+<p>换手机、或扫码链接失效时，在手机浏览器打开上面的网址，输入连接码就能连上。人在外面时看不到这一页，请现在就记到密码管理器里。</p>
+<p class="dim">二维码和连接码都等于密码，拿到的人能看你的会话、替你发消息和批准操作。不要截图发给别人。</p>
+</body>
+</html>

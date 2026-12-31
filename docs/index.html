@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phone-remote：用手机接着聊电脑上的 Claude Code</title>
+<meta name="description" content="在手机浏览器里查看电脑上的 Claude Code 会话，发消息、批准操作、收发文件。">
+<style>
+:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#5d6761;--line:#dde1dc;--me:#1f5c4a;--on-me:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#a0aba4;--line:#313a35;--me:#2d7a63}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:center;padding:72px 0 56px}
+h1{font-size:36px;line-height:1.3;margin:0 0 16px;text-wrap:balance}
+h2{font-size:26px;line-height:1.4;margin:0 0 16px}
+h3{font-size:18px;margin:24px 0 6px}
+p{margin:0 0 14px}
+.dim{color:var(--dim)}
+.shots{display:flex;gap:14px}
+.shots img{flex:1;min-width:0;width:50%;height:auto;border:1px solid var(--line);border-radius:18px}
+.shots img+img{margin-top:36px}
+.ask{margin:24px 0 10px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.ask code{display:block;margin-bottom:12px;font-size:15px;overflow-wrap:anywhere;background:none;padding:0}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 20px;border:0;border-radius:10px;background:var(--me);color:var(--on-me);cursor:pointer}
+:focus-visible{outline:3px solid #9a5a00;outline-offset:2px}
+section{padding:44px 0;border-top:1px solid var(--line)}
+ol,ul{margin:0 0 14px;padding-left:24px}
+li{margin:6px 0}
+.table{overflow-x:auto;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);min-width:130px}
+th{font-size:15px;color:var(--dim)}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:3px}
+footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
+@media (max-width:760px){.hero{grid-template-columns:1fr;gap:36px;padding:40px 0}h1{font-size:27px}h2{font-size:23px}th,td{min-width:0;padding:10px 8px;font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div>
+    <h1>离开电脑，<br>用手机接着聊 Claude Code</h1>
+    <p>在手机浏览器里打开电脑上的会话：看进度、发消息、批准操作、收发文件。回到电脑，还是同一个会话。</p>
+    <div class="ask"><code id="ask">按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</code><button id="copy">复制，发给 Claude Code</button></div>
+    <p class="dim">Claude 会自己完成安装。你只需要点允许、输密码和扫码。</p>
+  </div>
+  <div class="shots"><img src="list.jpg" width="415" height="898" alt="手机上的会话列表，分桌面 App 和终端两栏"><img src="session.jpg" width="415" height="898" alt="手机上的一个会话，里面有对话和收发的文件"></div>
+</header>
+
+<section>
+  <h2>安装时你要做什么</h2>
+  <ol>
+    <li>把上面那句话发给电脑上的 Claude Code，桌面 App 或终端都行。</li>
+    <li>系统弹窗时点“允许”；需要时输入电脑密码。</li>
+    <li>用手机相机扫电脑上弹出的二维码，再“添加到主屏幕”。</li>
+    <li>退出再打开 Claude，让已经开着的会话也连上。</li>
+  </ol>
+  <p class="dim">支持 macOS 和 Windows，其他系统可以用 Docker。目前只在 macOS 上实际测试过。</p>
+</section>
+
+<section>
+  <h2>能看到哪些会话</h2>
+  <p>默认是这台电脑上所有没归档的会话。桌面 App 和终端的都有时，会分成两栏。</p>
+  <div class="table"><table>
+    <tr><th></th><th>会话开着</th><th>会话没开着</th></tr>
+    <tr><td>桌面 App</td><td>查看、发消息、批准、收发文件</td><td>查看历史；发消息会让电脑自动打开它</td></tr>
+    <tr><td>终端</td><td>查看、发消息、批准、收发文件</td><td>只能查看历史，要先在电脑上打开</td></tr>
+  </table></div>
+</section>
+
+<section id="files">
+  <h2>文件怎么传</h2>
+  <div class="table"><table>
+    <tr><th>方向</th><th>怎么做</th><th>文件在哪里</th></tr>
+    <tr><td>手机到电脑</td><td>在会话里点“附件”，选好后和消息一起发送</td><td>这个会话的临时文件夹，Claude 能直接读</td></tr>
+    <tr><td>电脑到手机</td><td>在会话里说“把某某文件发到我手机”</td><td>会话里出现文件，点开预览或下载</td></tr>
+  </table></div>
+  <h3>规则</h3>
+  <ul>
+    <li>文件只出现在当前会话里，不会混到别的会话。</li>
+    <li>手机不能浏览电脑上的文件夹，只能收到 Claude 发来的文件。</li>
+    <li>Claude 往手机发文件前，会按你的权限设置征求同意。</li>
+    <li>单个文件最大 200 MB。</li>
+    <li>传输用的副本保留 7 天后自动删除，原文件不受影响。要长期保留手机传来的文件，请让 Claude 把它移到项目里。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>外出时怎么连</h2>
+  <p>在家连同一个 Wi-Fi 就能用。外出时，需要一个组网工具让手机访问到电脑。phone-remote 不绑定具体哪一个，已经在用的可以直接用。</p>
+  <div class="table"><table>
+    <tr><th>你的手机</th><th>建议</th></tr>
+    <tr><td>安卓</td><td>电脑和手机都用 Tailscale，手机从<a href="https://pkgs.tailscale.com/stable/#android">官方下载页</a>装 APK</td></tr>
+    <tr><td>iPhone，有海外区 Apple 账户</td><td>电脑和手机都用 Tailscale</td></tr>
+    <tr><td>iPhone，只有中国大陆区账户</td><td>电脑和手机都用贝锐蒲公英、节点小宝等国内能下载的工具</td></tr>
+  </table></div>
+  <p class="dim">手机和电脑必须用同一种组网工具。不要把端口直接映射到公网。</p>
+</section>
+
+<section>
+  <h2>换手机，或者链接失效</h2>
+  <ol>
+    <li>新手机先连上家里的 Wi-Fi，或装好同一个组网工具。</li>
+    <li>在浏览器打开电脑的地址，例如 <code>http://100.64.0.5:18787</code>。</li>
+    <li>输入连接码。</li>
+  </ol>
+  <p>连接码在电脑的连接页上。人在外面时看不到它，所以安装后请马上记到密码管理器里。</p>
+  <p>手机丢了，让 Claude 运行 <code>install.py reset</code>，旧手机立刻失效。</p>
+</section>
+
+<section>
+  <h2>安装前请知道</h2>
+  <ul>
+    <li>拿到二维码或连接码的人，能看你的会话、替你发消息和批准操作。</li>
+    <li>会话内容只在你的电脑和手机之间传输，没有中转服务器。在家用的是不加密的 HTTP，请只在信得过的网络里用。</li>
+    <li>电脑睡眠或关机后，手机上连不上。</li>
+    <li>Claude 提问题或请你确认计划时，仍要回电脑处理。</li>
+    <li>这是个人项目，与 Anthropic 无关。</li>
+  </ul>
+</section>
+
+<footer>源代码在 <a href="https://github.com/leoxia777/phone-remote">GitHub</a>，以 AGPL-3.0 许可证开源：发布修改版，或用它对外提供服务，也必须公开源代码。</footer>
+</div>
+<script>
+document.getElementById('copy').onclick = async e => {
+  const text = document.getElementById('ask'), button = e.currentTarget
+  try { await navigator.clipboard.writeText(text.textContent); button.textContent = '已复制' }
+  catch { getSelection().selectAllChildren(text); button.textContent = '已选中，请手动复制' }
+}
+</script>
+</body>
+</html>

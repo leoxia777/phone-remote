@@ -2,16 +2,23 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 const PORT = 18787
-const HISTORY = 60
+const CHUNK = 3 * 1024 * 1024 // 引擎一次最多读 4 MB
+const SEND_FILE = 'mcp__phone-remote__send_to_phone'
 // 这些弹窗要人填内容或选方案，点“同意”没有意义，只提示回电脑处理
 const ANSWER_ON_COMPUTER = ['AskUserQuestion', 'ExitPlanMode']
 
-// 密钥和配置由本地服务放在用户目录，和 mod 装在哪里无关
-async function local($: EngineInterface, name: string) {
+// 密钥、配置和收发的文件由本地服务放在用户目录，和 mod 装在哪里无关
+async function place($: EngineInterface, name: string) {
   const custom = await $.env.get('PHONE_REMOTE_HOME')
-  const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
-  return $.fs.read(`${custom || `${home}/.phone-remote`}/${name}`)
+  // Windows 上先看 USERPROFILE，和本地服务取的是同一个文件夹
+  const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+  return `${custom || `${home}/.phone-remote`}/${name}`
 }
+const local = async ($: EngineInterface, name: string) => $.fs.read(await place($, name))
+
+// sdk-* 是脚本调用的 claude -p 之类，不是人开的会话，不打扰手机
+const entrypoint = async ($: EngineInterface) => (await $.env.get('CLAUDE_CODE_ENTRYPOINT')) ?? 'cli'
+const isScript = async ($: EngineInterface) => (await entrypoint($)).startsWith('sdk')
 
 async function config($: EngineInterface): Promise<{ port?: number; asUser?: boolean }> {
   try {
@@ -21,8 +28,12 @@ async function config($: EngineInterface): Promise<{ port?: number; asUser?: boo
   }
 }
 
+const isBytes = (body: unknown): body is { base64: string } =>
+  typeof body === 'object' && body !== null && typeof (body as { base64?: unknown }).base64 === 'string'
+
 let service: { url: string; key: string } | undefined
 async function call($: EngineInterface, path: string, body?: unknown, timeoutMs = 10_000) {
+  if (await isScript($)) throw new Error('not a session a person opened')
   service ??= {
     url: `http://127.0.0.1:${(await config($)).port ?? PORT}`,
     key: (await local($, 'mod.key')).trim(),
@@ -31,7 +42,7 @@ async function call($: EngineInterface, path: string, body?: unknown, timeoutMs 
     const got = await $.http.fetch(service.url + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { 'x-key': service.key, 'x-session': await $.session.id() },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: isBytes(body) ? body : JSON.stringify(body) }),
       timeoutMs,
     })
     if (got.status === 403) service = undefined // 密钥换过，下次重读
@@ -49,6 +60,7 @@ export const clean = (text: string) =>
     .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '')
     .replace(/^\s*The [\w-]+ plugin sent a message:\n/, '')
     .replace(/\n+This is how Claude Code surfaces a prompt a plugin submits[\s\S]*$/, '')
+    .replace(/\n+手机上传的文件：\n(- .*\n?)+$/, '')
     .trim()
     .slice(0, 6000)
 
@@ -58,21 +70,49 @@ export const describe = (tool: string, input: unknown) => {
   return `${tool}${what ? `：${String(what).slice(0, 160)}` : ''}`
 }
 
-async function history($: EngineInterface) {
-  const rows = await $.session.messages({ last: HISTORY })
-  if ('deny' in rows) return []
-  return rows.flatMap(row => {
-    const text = clean(row.text)
-    return [
-      ...(text ? [{ kind: row.role === 'user' ? 'user' : 'claude', text }] : []),
-      ...row.toolUses.map(use => ({ kind: 'tool', text: describe(use.tool, use.input) })),
-    ]
-  })
-}
-
 async function hello($: EngineInterface) {
   const state = (await $.session.info()).state?.status
-  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, history: await history($) })
+  // 历史由本地服务从会话记录里读，这里只报到
+  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, entrypoint: await entrypoint($) })
+}
+
+// 手机传来的文件放进会话的临时文件夹，Claude 读那里不用再问人
+async function received($: EngineInterface, files: string[]) {
+  const scratch = (await $.session.info()).scratchpadDir
+  const paths: string[] = []
+  for (const file of files) {
+    const from = await place($, file)
+    const [id, name] = file.split('/').slice(-2)
+    const to = `${scratch}/phone/${id}/${name}`
+    paths.push(scratch ? await $.fs.copy(from, to).then(() => to, () => from) : from)
+  }
+  return paths
+}
+
+async function submit($: EngineInterface, message: { text: string; files: string[] }) {
+  const paths = await received($, message.files)
+  const text = paths.length
+    ? `${message.text || '我从手机传了文件给你。'}\n\n手机上传的文件：\n${paths.map(p => `- ${p}`).join('\n')}`
+    : message.text
+  // config.json 的 { "asUser": true } 让手机消息按本人的话转达；默认关
+  const isAsUser = (await config($)).asUser === true
+  await $.prompt.submit(isAsUser ? { text, asUser: true } : { text })
+}
+
+async function sendToPhone($: EngineInterface, path: string) {
+  const { size } = await $.fs.stat(path)
+  const name = encodeURIComponent(path.split(/[\\/]/).pop() ?? 'file')
+  let id = ''
+  let sent = 0
+  do {
+    const part = await $.fs.read(path, { as: 'bytes', offset: sent, length: CHUNK })
+    const got = await call($, `/mod/file?name=${name}${id && `&id=${id}`}`, part, 60_000)
+    if (!got.ok) throw new Error(got.status === 413 ? '文件超过 200 MB' : `本地服务返回 ${got.status}`)
+    id = got.text
+    sent += CHUNK
+  } while (sent < size)
+  const got = await call($, '/mod/event', { kind: 'file', id })
+  if (!got.ok) throw new Error(`本地服务返回 ${got.status}`)
 }
 
 // 流式文字攒批后按顺序发，避免乱序
@@ -93,18 +133,29 @@ function stream($: EngineInterface, text: string) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    if (await isScript($)) return started
+    await $.tool.register({
+      name: 'send_to_phone',
+      description:
+        "Sends one file from this computer to the user's phone page, where they can preview or download it. " +
+        'Use it when the user asks to get, see or receive a file on their phone (for example "发到我手机"). ' +
+        'Pass an absolute path to a finished file, at most 200 MB.',
+      inputSchema: {
+        type: 'object',
+        properties: { path: { type: 'string', description: 'Absolute path of the file' } },
+        required: ['path'],
+      },
+      isDeferred: false,
+      title: '发到手机',
+    })
     let isPolling = false
     $.clock.every(1000, async () => {
       if (isPolling) return
       isPolling = true
       try {
-        const got = await call($, '/mod/inbox')
+        const got = await call($, '/mod/next')
         if (got.status === 409) await hello($) // 第一次连上，或服务重启过
-        else if (got.ok && got.text) {
-          // config.json 的 { "asUser": true } 让手机消息按本人的话转达；默认关
-          const isAsUser = (await config($)).asUser === true
-          void $.prompt.submit(isAsUser ? { text: got.text, asUser: true } : { text: got.text })
-        }
+        else if (got.ok && got.text) void submit($, JSON.parse(got.text))
       } catch {
         // 服务没开，下一秒再试
       } finally {
@@ -112,6 +163,17 @@ export const register: Register = on => {
       }
     })
     return started
+  })
+
+  on('tool.run', { tool: SEND_FILE }, async ($, e) => {
+    const { path } = e as { path?: unknown } // 工具的参数直接在 e 上
+    if (typeof path !== 'string') return { deny: '缺少文件路径' }
+    try {
+      await sendToPhone($, path)
+      return { result: '已发到手机页面' }
+    } catch (error) {
+      return { deny: `没有发到手机：${error instanceof Error ? error.message : String(error)}` }
+    }
   })
 
   on('session.end', async ($, e, next) => {

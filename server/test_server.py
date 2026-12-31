@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_server.py"""
-import json, os, tempfile, threading, time, unittest, urllib.error, urllib.request
+import json, os, shutil, tempfile, threading, time, unittest, urllib.error, urllib.request
 
-os.environ['PHONE_REMOTE_HOME'] = tempfile.mkdtemp()
-import server  # noqa: E402
+ROOT = tempfile.mkdtemp()
+os.environ.update(PHONE_REMOTE_HOME=f'{ROOT}/home', CLAUDE_PROJECTS_DIR=f'{ROOT}/projects', CLAUDE_SESSIONS_DIR=f'{ROOT}/app')
+import library, server  # noqa: E402
 
 httpd = server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
 httpd.daemon_threads = True
@@ -11,8 +12,9 @@ threading.Thread(target=httpd.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{httpd.server_port}'
 
 
-def req(path, body=None, key=None, sid=None):
-    r = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode())
+def req(path, body=None, key=None, sid=None, headers=None):
+    data = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode()
+    r = urllib.request.Request(BASE + path, data=data, headers=headers or {})
     r.add_header('X-Key', key or '')
     if sid:
         r.add_header('X-Session', sid)
@@ -28,20 +30,52 @@ def mod(sid, path, body=None):
 
 
 def phone(path, body=None):
-    return req(path, body, server.DEVICES['phone']['key'])
+    return req(path, body, server.PHONE_KEY)
 
 
 def feed(q=''):
     return json.loads(phone('/feed' + q)[1])
 
 
+def session(sid):
+    return next((s for s in feed()['sessions'] if s['id'] == sid), None)
+
+
+def texts(sid):
+    f = feed()
+    first = next(s for s in f['sessions'] if s['id'] == sid)['first']
+    return [i.get('text') or i.get('name') for i in f['items'] if i['sid'] == sid and i['id'] >= first]
+
+
+def said(role, content, entry='cli', **more):
+    kind = 'text' if isinstance(content, str) else None
+    blocks = [{'type': 'text', 'text': content}] if kind else content
+    return {'type': role, 'message': {'content': blocks}, 'entrypoint': entry, 'cwd': '/x/work',
+            'timestamp': '2026-01-01T00:00:00.000Z', **more}
+
+
+def write(path, *rows):
+    path = os.path.join(ROOT, path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        f.writelines(json.dumps(r) + '\n' for r in rows)
+
+
+def app_session(sid, **more):
+    write(f'app/x/local_{sid}.json', {'sessionId': f'local_{sid}', 'cliSessionId': sid, 'title': f'标题 {sid}',
+                                      'cwd': '/x/work', 'lastActivityAt': 5000, 'isArchived': False, **more})
+
+
 class T(unittest.TestCase):
     def setUp(self):
+        for name in ('app', 'projects', 'home/files'):
+            shutil.rmtree(os.path.join(ROOT, name), ignore_errors=True)
         server.hub.__init__()
-        server.can_see = lambda d, s: True
-        server.DEVICES['phone']['seen'] = 0.0
+        self.woken = []
+        server.CAN_WAKE = True
+        server.wake = lambda row: server.can_wake(row) and not self.woken.append(row['local'])
         for sid in ('a', 'b'):
-            mod(sid, 'hello', {'cwd': f'/x/{sid}', 'history': [{'kind': 'user', 'text': f'old {sid}'}]})
+            mod(sid, 'hello', {'cwd': f'/x/{sid}', 'entrypoint': 'claude-desktop'})
 
     def ask(self, sid):
         out = {}
@@ -56,14 +90,14 @@ class T(unittest.TestCase):
     def test_keys(self):
         self.assertEqual(req('/feed')[0], 403)
         self.assertEqual(req('/feed', key=server.MOD_KEY)[0], 403)
-        self.assertEqual(req('/mod/approve', {}, server.DEVICES['phone']['key'], 'a')[0], 403)
-        self.assertEqual(mod('new', 'inbox')[0], 409)
+        self.assertEqual(req('/mod/approve', {}, server.PHONE_KEY, 'a')[0], 403)
+        self.assertEqual(mod('new', 'next')[0], 409)
 
     def test_messages_go_to_one_session(self):
         self.assertEqual(phone('/send', {'sid': 'a', 'text': 'hi'})[0], 200)
-        self.assertEqual(mod('b', 'inbox')[1], '')
-        self.assertEqual(mod('a', 'inbox')[1], 'hi')
-        self.assertEqual(mod('a', 'inbox')[1], '')
+        self.assertEqual(mod('b', 'next')[1], '')
+        self.assertEqual(json.loads(mod('a', 'next')[1]), {'text': 'hi', 'files': []})
+        self.assertEqual(mod('a', 'next')[1], '')
 
     def test_stream_updates_one_item(self):
         f = feed()
@@ -97,25 +131,134 @@ class T(unittest.TestCase):
         phone('/away', {})
         self.assertEqual(mod('a', 'approve', {'tool': 'Bash'})[0], 504)
 
-    def test_closed_session_takes_no_message(self):
-        mod('a', 'event', {'kind': 'bye'})
-        self.assertFalse(next(s for s in feed()['sessions'] if s['id'] == 'a')['online'])
-        self.assertEqual(phone('/send', {'sid': 'a', 'text': 'hi'})[0], 409)
+    def test_every_session_is_listed_and_split_by_source(self):
+        app_session('app1')
+        app_session('gone', isArchived=True)
+        write('projects/p/app1.jsonl', said('user', 'x', 'claude-desktop'))
+        write('projects/p/deleted.jsonl', said('user', 'x', 'claude-desktop'))
+        write('projects/p/term1.jsonl', said('user', '修一下登录\n第二行'), said('assistant', '好'))
+        write('projects/p/term2.jsonl', said('user', 'x'), {'type': 'ai-title', 'aiTitle': '起好的名字'})
+        write('projects/p/script.jsonl', said('user', 'x', 'sdk-cli'))
+        self.assertTrue(server.hub.library.scan())
+        self.assertFalse(server.hub.library.scan())
+        got = {s['id']: (s['source'], s['title'], s['online'], s['can_send']) for s in feed()['sessions']}
+        self.assertEqual(got, {
+            'a': ('app', 'a', True, True), 'b': ('app', 'b', True, True),
+            'app1': ('app', '标题 app1', False, True),
+            'term1': ('cli', '修一下登录', False, False), 'term2': ('cli', '起好的名字', False, False)})
 
-    def test_hidden_session_is_hidden_everywhere(self):
-        server.can_see = lambda d, s: s['cwd'] != '/x/b'
-        f = feed()
-        self.assertEqual([s['id'] for s in f['sessions']], ['a'])
-        self.assertEqual({i['sid'] for i in f['items']}, {'a'})
-        self.assertEqual(phone('/send', {'sid': 'b', 'text': 'x'})[0], 404)
-        self.assertEqual(phone('/decide', {'sid': 'b', 'ask': 'x', 'decision': 'allow'})[0], 404)
-        self.assertEqual(mod('b', 'approve', {'tool': 'Bash'})[0], 504)
+    def test_history_comes_from_the_computer(self):
+        app_session('app1')
+        write('projects/p/app1.jsonl',
+              said('user', '<system-reminder>x</system-reminder>你好'), said('user', '内部', isMeta=True),
+              said('user', '<task-notification>x</task-notification>'), said('assistant', '子任务', isSidechain=True),
+              said('assistant', [{'type': 'text', 'text': '看一下'}, {'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'ls'}}]),
+              said('user', [{'type': 'tool_result', 'content': 'x'}]),
+              {'type': 'attachment', 'attachment': {'type': 'queued_command', 'prompt': '顺便改标题'}})
+        server.hub.library.scan()
+        self.assertEqual(feed()['items'], [])
+        self.assertEqual(phone('/open', {'sid': 'app1'})[0], 200)
+        self.assertEqual(texts('app1'), ['你好', '看一下', 'Bash：ls', '顺便改标题'])
+        self.assertEqual(phone('/open', {'sid': '../app1'})[0], 404)
+
+    def test_message_wakes_an_app_session(self):
+        app_session('app1')
+        write('projects/p/app1.jsonl', said('user', '以前的'))
+        server.hub.library.scan()
+        fid = phone('/upload?sid=app1&name=x.txt', b'x')[1]
+        self.assertEqual(phone('/send', {'sid': 'app1', 'text': '继续', 'files': [fid]})[0], 200)
+        self.assertEqual(self.woken, ['local_app1'])
+        self.assertEqual(texts('app1'), ['以前的', 'x.txt', '继续'])
+        self.assertEqual(mod('app1', 'next')[0], 409)
+        mod('app1', 'hello', {'cwd': '/x/work', 'entrypoint': 'claude-desktop'})
+        self.assertEqual(texts('app1'), ['以前的', 'x.txt', '继续'])
+        self.assertEqual(json.loads(mod('app1', 'next')[1])['text'], '继续')
+
+    def test_undelivered_message_is_withdrawn(self):
+        app_session('app1')
+        server.hub.library.scan()
+        server.WAKE_SECONDS = 0.1
+        try:
+            phone('/send', {'sid': 'app1', 'text': '继续'})
+            time.sleep(0.4)
+        finally:
+            server.WAKE_SECONDS = 30
+        self.assertIn('没有送达', texts('app1')[-1])
+        mod('app1', 'hello', {'cwd': '/x/work'})
+        self.assertEqual(mod('app1', 'next')[1], '')
+
+    def test_terminal_session_that_is_closed_takes_no_message(self):
+        write('projects/p/term1.jsonl', said('user', 'x'))
+        server.hub.library.scan()
+        self.assertEqual(phone('/send', {'sid': 'term1', 'text': 'hi'})[0], 409)
+        self.assertEqual(self.woken, [])
+
+    def test_file_from_phone(self):
+        code, fid = phone('/upload?sid=a&name=..%2F..%2Fevil%0A.txt', b'hello')
+        self.assertEqual(code, 200)
+        self.assertEqual(texts('a'), [])  # 还没发出去
+        self.assertEqual(phone('/send', {'sid': 'b', 'files': [fid]})[0], 409)
+        self.assertEqual(phone('/send', {'sid': 'a', 'text': '看这个', 'files': [fid]})[0], 200)
+        got = json.loads(mod('a', 'next')[1])
+        path = os.path.realpath(os.path.join(server.HOME, got['files'][0]))
+        self.assertTrue(path.startswith(os.path.realpath(server.FILES) + os.sep))
+        with open(path) as f:
+            self.assertEqual(f.read(), 'hello')
+        self.assertEqual(texts('a'), ['_.._evil_.txt', '看这个'])
+        self.assertEqual(phone('/send', {'sid': 'a', 'files': [fid]})[0], 409)
+        self.assertEqual(req('/upload?sid=a&name=x', b'x')[0], 403)
+        self.assertEqual(phone('/upload?sid=..&name=x', b'x')[0], 400)
+
+    def test_file_from_claude(self):
+        fid = mod('a', 'file?name=%E6%8A%A5%E5%91%8A.pdf', b'abc')[1]
+        self.assertEqual(mod('a', f'file?name=x&id={fid}', b'def')[1], fid)
+        mod('a', 'event', {'kind': 'file', 'id': fid})
+        item = next(i for i in feed()['items'] if i['kind'] == 'file')
+        self.assertEqual((item['name'], item['size'], item['source']), ('报告.pdf', 6, 'claude'))
+        self.assertEqual(req(item['url']), (200, 'abcdef'))
+        self.assertEqual(req(item['url'], headers={'Range': 'bytes=2-3'}), (206, 'cd'))
+        self.assertEqual(req(item['url'], headers={'Range': 'bytes=-2'}), (206, 'ef'))
+        self.assertEqual(req(item['url'], headers={'Range': 'bytes=9-'})[0], 416)
+        self.assertEqual(req('/file/a/cAAAAAAAAAAAAAAAA/x')[0], 404)
+        self.assertEqual(req('/file/../home/mod.key')[0], 404)
+        mod('a', 'hello', {'cwd': '/x/a'})  # 重新登记后还在
+        self.assertEqual(texts('a'), ['报告.pdf'])
+
+    def test_web_page_from_claude_never_runs_here(self):
+        fid = mod('a', 'file?name=x.html', b'<script>1</script>')[1]
+        with urllib.request.urlopen(f'{BASE}/file/a/{fid}/x.html') as got:
+            self.assertIn('attachment', got.headers['Content-Disposition'])
+            self.assertEqual(got.headers['Content-Type'], 'application/octet-stream')
+
+    def test_code_connects_a_new_phone(self):
+        self.assertEqual(req('/login', {'code': 'AAAAA-AAAAA'})[0], 403)
+        self.assertEqual(req('/login', {'code': f' {server.CODE.lower().replace("-", " ")} '}), (200, server.PHONE_KEY))
 
     def test_restart_replaces_history(self):
-        mod('a', 'hello', {'cwd': '/x/a', 'history': [{'kind': 'user', 'text': 'again'}]})
-        f = feed()
-        first = next(s for s in f['sessions'] if s['id'] == 'a')['first']
-        self.assertEqual([i['text'] for i in f['items'] if i['sid'] == 'a' and i['id'] >= first], ['again'])
+        write('projects/p/a.jsonl', said('user', 'again'))
+        mod('a', 'event', {'kind': 'delta', 'text': '旧'})
+        mod('a', 'hello', {'cwd': '/x/a'})
+        self.assertEqual(texts('a'), ['again'])
+
+    def test_archived_session_shows_only_while_running(self):
+        app_session('a', isArchived=True)
+        server.hub.library.scan()
+        self.assertTrue(session('a')['online'])
+        mod('a', 'event', {'kind': 'bye'})
+        self.assertIsNone(session('a'))
+
+    def test_links_are_private_files(self):
+        with open(os.path.join(server.HOME, 'config.json'), 'w') as f:
+            json.dump({'host': '10.0.0.9', 'awayHost': 'mac.example'}, f)
+        server.write_links()
+        path = os.path.join(server.HOME, 'connect.html')
+        with open(path, encoding='utf-8') as f:
+            page = f.read()
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(page.count('<svg'), 2)
+        self.assertIn(server.CODE, page)
+        self.assertNotIn('{{', page)
+        self.assertEqual(req('/connect.html')[0], 404)
 
 
 if __name__ == '__main__':

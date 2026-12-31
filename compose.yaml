@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+services:
+  phone-remote:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "18787:18787"
+    environment:
+      PHONE_REMOTE_HOST: ${PHONE_REMOTE_HOST:?先复制 .env.example 为 .env，填上电脑的局域网地址}
+    volumes:
+      # mod 在宿主机上读同一个文件夹里的密钥
+      - ${PHONE_REMOTE_HOME:-~/.phone-remote}:/data
+      # 会话记录，只读，用来列出会话和显示历史
+      - ${CLAUDE_PROJECTS_DIR:-~/.claude/projects}:/projects:ro
+      # 桌面 App 的会话列表；不填就只有终端的会话，和正在运行的 App 会话
+      - ${CLAUDE_SESSIONS_DIR:-no-sessions}:/sessions:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+
+volumes:
+  no-sessions:

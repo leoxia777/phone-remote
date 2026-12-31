@@ -5,19 +5,17 @@ import type { On } from 'claude-code'
 import { clean, describe as summarize } from '../hooks/register'
 
 const answer = (status: number, text = '') => ({ value: { status, ok: status === 200, headers: {}, text } })
-const engine = (on: On, asUser = false) => {
+const engine = (on: On, asUser = false, entrypoint = 'claude-desktop') => {
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/repo' }))
-  on('session.info', () => ({ value: { transcriptPath: '/t', state: { status: 'idle' } } }))
-  on('session.messages', () => ({ value: [
-    { role: 'user', text: 'hi <system-reminder>x</system-reminder>', toolUses: [] },
-    { role: 'assistant', text: 'yo', toolUses: [{ tool_use_id: 't', tool: 'Bash', input: { command: 'ls' } }] },
-  ] }))
+  on('session.info', () => ({ value: { transcriptPath: '/t', scratchpadDir: '/tmp/s', state: { status: 'idle' } } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  mock.env(on, { HOME: '/home/u' })
+  on('tool.register', (_, e) => ({ value: { tool: e.name } }))
+  mock.env(on, { HOME: '/home/u', CLAUDE_CODE_ENTRYPOINT: entrypoint })
   on('fs.read', (_, e) => {
     if (e.path === '/home/u/.phone-remote/config.json') return { value: JSON.stringify({ asUser, port: 4000 }) }
     if (e.path === '/home/u/.phone-remote/mod.key') return { value: 'k\n' }
+    if (e.path === '/repo/报告.pdf') return { value: { base64: 'YWJj' } }
     throw new Error(`unexpected read: ${e.path}`)
   })
 }
@@ -59,17 +57,17 @@ test('a question for the person never becomes an approval', async ($, on) => {
 })
 
 for (const asUser of [false, true]) {
-  test(`says hello with history, then submits a phone message once (asUser ${asUser})`, async ($, on) => {
+  test(`says hello, then submits a phone message once (asUser ${asUser})`, async ($, on) => {
     engine(on, asUser)
     const clock = mock.clock(on)
-    const inbox = [answer(409), answer(200, 'hello')]
+    const next = [answer(409), answer(200, JSON.stringify({ text: 'hello', files: [] }))]
     const sent: string[] = []
     let hello = ''
     const origins = new Set<string>()
     on('http.fetch', (_, e) => {
       origins.add(new URL(e.url).origin)
       if (e.url.endsWith('/mod/hello')) hello = String(e.init?.body)
-      return e.url.endsWith('/mod/inbox') ? (inbox.shift() ?? answer(200)) : answer(200)
+      return e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)
     })
     on('prompt.submit', (_, e) => {
       sent.push(`${e.text}:${e.origin.kind === 'plugin' && e.origin.asUser === true}`)
@@ -79,11 +77,50 @@ for (const asUser of [false, true]) {
     await clock.advance(5000)
     expect(sent.join()).toBe(`hello:${asUser}`)
     expect([...origins].join()).toBe('http://127.0.0.1:4000')
-    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', history: [
-      { kind: 'user', text: 'hi' }, { kind: 'claude', text: 'yo' }, { kind: 'tool', text: 'Bash：ls' },
-    ] })
+    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', entrypoint: 'claude-desktop' })
   })
 }
+
+test('a file from the phone lands in the scratchpad and is named in the message', async ($, on) => {
+  engine(on)
+  const clock = mock.clock(on)
+  const next = [answer(200, JSON.stringify({ text: '看图', files: ['files/s1/p1/图 1.png'] }))]
+  const copies: string[] = []
+  let said = ''
+  on('fs.copy', (_, e) => { copies.push(`${e.from} > ${e.to}`); return { value: undefined } })
+  on('http.fetch', (_, e) => (e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)))
+  on('prompt.submit', (_, e) => { said = e.text; return { text: e.text } })
+  await $.session.start(START)
+  await clock.advance(3000)
+  expect(copies.join()).toBe('/home/u/.phone-remote/files/s1/p1/图 1.png > /tmp/s/phone/p1/图 1.png')
+  expect(said).toBe('看图\n\n手机上传的文件：\n- /tmp/s/phone/p1/图 1.png')
+  expect(clean(said)).toBe('看图')
+})
+
+test('a file goes to the phone in pieces, then shows up in the session', async ($, on) => {
+  engine(on)
+  const size = 4 * 1024 * 1024
+  const calls: string[] = []
+  on('fs.stat', () => ({ value: { size, mtimeMs: 0, version: 1, isFile: true, isDirectory: false, isSymbolicLink: false } as never }))
+  on('http.fetch', (_, e) => {
+    const url = new URL(e.url)
+    calls.push(url.pathname + decodeURIComponent(url.search) + (url.pathname === '/mod/event' ? String(e.init?.body) : ''))
+    return answer(200, 'c1')
+  })
+  const got = await $.tool.run({ tool: 'mcp__phone-remote__send_to_phone', tool_use_id: 't1', path: '/repo/报告.pdf' })
+  expect(got.deny).toBe(undefined)
+  expect(calls).toEqual(['/mod/file?name=报告.pdf', '/mod/file?name=报告.pdf&id=c1', '/mod/event{"kind":"file","id":"c1"}'])
+})
+
+test('scripts that call Claude are left alone', async ($, on) => {
+  engine(on, false, 'sdk-cli')
+  const clock = mock.clock(on)
+  let calls = 0
+  on('http.fetch', () => { calls += 1; return answer(200) })
+  await $.session.start(START)
+  await clock.advance(5000)
+  expect(calls).toBe(0)
+})
 
 test('the first message is kept when the session has not said hello yet', async ($, on) => {
   engine(on)
@@ -96,7 +133,7 @@ test('the first message is kept when the session has not said hello yet', async 
     seen.push(`${path} ${isKnown}`)
     return answer(isKnown ? 200 : 409)
   })
-  await $.prompt.submit({ text: 'first', origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'first', origin: { kind: 'composer' }, wait: false })
   expect(seen.join()).toBe('/mod/event false,/mod/hello true,/mod/event true')
 })
 

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""把本地服务装成登录后自动启动的后台服务（macOS / Windows）。
+
+python3 server/service.py install     安装并启动；改了配置或挪了文件夹后再运行一次
+python3 server/service.py status      看是否在运行
+python3 server/service.py uninstall   停止并移除，密钥和配置会保留
+"""
+import json, os, plistlib, subprocess, sys, time, urllib.error, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SERVER = os.path.join(HERE, 'server.py')
+HOME = os.environ.get('PHONE_REMOTE_HOME') or os.path.join(os.path.expanduser('~'), '.phone-remote')
+LOG = os.path.join(HOME, 'service.log')
+LABEL = 'phone-remote'
+PLIST = os.path.expanduser(f'~/Library/LaunchAgents/{LABEL}.plist')
+
+
+def mac_plist():
+    return plistlib.dumps({
+        'Label': LABEL,
+        'ProgramArguments': [sys.executable, SERVER],
+        'EnvironmentVariables': {'PHONE_REMOTE_HOME': HOME, **{
+            k: os.environ[k] for k in ('CLAUDE_CONFIG_DIR',) if os.environ.get(k)}},
+        'RunAtLoad': True,
+        'KeepAlive': True,
+        'StandardOutPath': LOG,
+        'StandardErrorPath': LOG,
+    })
+
+
+def mac(action):
+    domain = f'gui/{os.getuid()}'
+    subprocess.run(['launchctl', 'bootout', f'{domain}/{LABEL}'], capture_output=True)
+    if action == 'uninstall':
+        if os.path.exists(PLIST):
+            os.remove(PLIST)
+        return
+    os.makedirs(os.path.dirname(PLIST), exist_ok=True)
+    with open(PLIST, 'wb') as f:
+        f.write(mac_plist())
+    for _ in range(10):  # 旧的还没退干净时会报错，等一下再试
+        got = subprocess.run(['launchctl', 'bootstrap', domain, PLIST], capture_output=True, text=True)
+        if got.returncode == 0:
+            return
+        time.sleep(0.5)
+    sys.exit(f'launchctl 没有装上：{got.stderr.strip()}')
+
+
+def quote(text):
+    return "'" + text.replace("'", "''") + "'"  # PowerShell 单引号字符串
+
+
+def windows_script(action):
+    stop = (f'Stop-ScheduledTask -TaskName {LABEL} -ErrorAction SilentlyContinue\n'
+            f'Unregister-ScheduledTask -TaskName {LABEL} -Confirm:$false -ErrorAction SilentlyContinue\n')
+    if action == 'uninstall':
+        return stop
+    pythonw = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')  # 不弹黑窗口
+    return f'''{stop}$ErrorActionPreference = 'Stop'
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$action = New-ScheduledTaskAction -Execute {quote(pythonw)} -Argument {quote(f'"{SERVER}"')}
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName {LABEL} -Action $action -Trigger $trigger -Settings $settings | Out-Null
+Start-ScheduledTask -TaskName {LABEL}
+'''
+
+
+def windows(action):
+    got = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', windows_script(action)],
+                         capture_output=True, text=True)
+    if got.returncode:
+        sys.exit(f'计划任务没有装上：{got.stderr.strip()}')
+
+
+def port():
+    try:
+        with open(os.path.join(HOME, 'config.json')) as f:
+            return int(json.load(f).get('port', 18787))
+    except FileNotFoundError:
+        return 18787
+
+
+def is_up():
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port()}/', timeout=2) as got:
+            return 'phone-remote' in got.headers.get('Server', '')
+    except (OSError, urllib.error.URLError):
+        return False
+
+
+def runner():
+    run = {'darwin': mac, 'win32': windows}.get(sys.platform)
+    if not run:
+        sys.exit('这个系统请用 Docker 部署，见 README')
+    return run
+
+
+def install():
+    run = runner()
+    os.makedirs(HOME, mode=0o700, exist_ok=True)
+    os.chmod(HOME, 0o700)
+    run('uninstall')
+    time.sleep(1)
+    if is_up():
+        sys.exit(f'端口 {port()} 上已经有一个 phone-remote 在运行，先停掉它再安装')
+    run('install')
+    for _ in range(20):
+        if is_up():
+            print('本地服务已装好并在运行，登录电脑后会自动启动。')
+            return
+        time.sleep(0.5)
+    sys.exit(f'服务装上了但没有启动成功，看看日志：{LOG}')
+
+
+def uninstall():
+    runner()('uninstall')
+    print(f'本地服务已移除。密钥、配置和收发的文件还在 {HOME}')
+
+
+def status():
+    print(f'本地服务：正在运行，端口 {port()}' if is_up() else '本地服务：没有运行')
+
+
+if __name__ == '__main__':
+    todo = {'install': install, 'uninstall': uninstall, 'status': status}.get(' '.join(sys.argv[1:]))
+    todo() if todo else sys.exit(__doc__)
