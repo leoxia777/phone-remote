@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_service.py"""
-import contextlib, io, os, plistlib, tempfile, unittest
+import contextlib, io, os, plistlib, sys, tempfile, unittest
 from unittest import mock
 
-import service
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import service  # noqa: E402
 
 
 class T(unittest.TestCase):
@@ -48,6 +49,24 @@ class T(unittest.TestCase):
                     server.write_links()
                 with open(path) as f:
                     self.assertTrue(f.read().startswith(f'http://{host}:'))
+
+    def test_away_address_can_be_https(self):
+        home = tempfile.mkdtemp()
+        with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': home, 'PHONE_REMOTE_HOST': '10.0.0.1'}):
+            import server
+        import install
+        with mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), show_page=lambda: None), \
+                mock.patch.object(install.service, 'install'), mock.patch.object(server, 'HOME', home), \
+                mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': '10.0.0.1'}):
+            for given, want in (('https://my-mac.example.ts.net/', 'https://my-mac.example.ts.net/#'),
+                                ('https://a.example:8443', 'https://a.example:8443/#'), ('100.64.0.5', f'http://100.64.0.5:{server.PORT}/#')):
+                install.away(given)
+                server.write_links()
+                with open(os.path.join(home, 'phone-link.txt')) as f:
+                    self.assertEqual(f.read().split('\n')[1], want + server.PHONE_KEY)
+            for bad in ('http://100.64.0.5', 'https://a.example/path', 'https://a b', 'javascript:alert(1)', 'https://a.example/"><b>'):
+                with self.assertRaises(SystemExit):
+                    install.away(bad)
 
 
 if __name__ == '__main__':

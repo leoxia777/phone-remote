@@ -81,6 +81,8 @@ phone-remote 不绑定组网工具，手机能访问到电脑的 18787 端口就
 
 手机要一直开代理时，不要另装 Tailscale，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
 
+用 Tailscale 时，可以选择开启手机直接信任的 HTTPS 证书，做法见 [INSTALL.md](INSTALL.md#想用-https可选)。
+
 换手机或链接失效时，在浏览器打开 `http://电脑地址:18787`，输入连接码。连接码在连接页上，请提前记到密码管理器里。
 
 ## 安全须知
@@ -98,7 +100,7 @@ phone-remote 不绑定组网工具，手机能访问到电脑的 18787 端口就
 |---|---|---|
 | `port` | `18787` | 本地服务的端口，改完要重启服务 |
 | `host` | 自动查找 | 写进手机链接的电脑地址，自动查到的不对时再填 |
-| `awayHost` | 无 | 外出时用的电脑地址，由 `install.py away` 填写 |
+| `awayHost` | 无 | 外出时用的电脑地址，或完整的 HTTPS 网址，由 `install.py away` 填写 |
 | `asUser` | `false` | 设为 `true` 时，手机消息按你本人的话转达给 Claude，不再注明来自插件。权限确认不受影响 |
 
 环境变量 `PHONE_REMOTE_HOME` 可以换掉 `~/.phone-remote` 这个位置，服务和 Claude Code 两边都要设。

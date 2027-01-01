@@ -6,6 +6,7 @@ python3 install.py               安装或更新：装 mod、装本地服务、�
 python3 install.py status        检查每一步是否正常
 python3 install.py connect       再次打开手机连接页
 python3 install.py away 地址     填上组网工具给这台电脑的地址，外出时用；填 off 去掉
+                                 已经有 HTTPS 网址就填完整网址，比如 https://my-mac.example.ts.net
 python3 install.py reset         手机丢了或链接泄露：换掉密钥和连接码，所有手机要重新连
 python3 install.py uninstall     移除 mod 和本地服务
 """
@@ -64,8 +65,8 @@ def config():
 
 
 def away(host):
-    if host != 'off' and not re.fullmatch(r'[A-Za-z0-9.-]{1,50}', host):
-        sys.exit('只填地址本身，比如 100.64.0.5 或 my-mac.example.net，不带 http:// 和端口')
+    if host != 'off' and not re.fullmatch(r'[A-Za-z0-9.-]{1,50}|https://[A-Za-z0-9.-]{1,50}(:\d{1,5})?/?', host):
+        sys.exit('填地址本身，比如 100.64.0.5，不带 http:// 和端口；或者填完整的 HTTPS 网址，比如 https://my-mac.example.ts.net')
     data = config()
     data.pop('awayHost', None)
     if host != 'off':

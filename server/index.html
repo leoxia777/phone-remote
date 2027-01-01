@@ -121,7 +121,7 @@ $('keep-text').textContent = isWeChat ? '微信里关掉就要重新扫码。点
   : isApple ? '如果这是在扫码框里打开的，关掉后要重新扫码。点窗口上的指南针图标，或复制链接到 Safari 打开，再点分享里的“添加到主屏幕”，以后点图标就能进。'
   : '如果这是在扫码框里打开的，关掉后要重新扫码。先在浏览器打开，再用浏览器菜单里的“添加到主屏幕”，以后点图标就能进。'
 $('keep-open').hidden = isWeChat || (isApple && location.protocol !== 'https:')   // iPhone 只认 https 的跳转
-$('keep-open').href = isApple ? 'x-safari-' + FULL : `intent://${location.host}/#${KEY}#Intent;scheme=http;action=android.intent.action.VIEW;end`
+$('keep-open').href = isApple ? 'x-safari-' + FULL : `intent://${location.host}/#${KEY}#Intent;scheme=${location.protocol.slice(0, -1)};action=android.intent.action.VIEW;end`
 $('keep-copy').onclick = () => {
   const box = el('textarea'); box.value = FULL; box.style.position = 'fixed'; box.style.opacity = '0'
   document.body.append(box); box.select(); box.setSelectionRange(0, FULL.length)

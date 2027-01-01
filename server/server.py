@@ -554,6 +554,11 @@ def write_private(name, text):
         f.write(text)
 
 
+def page_url(place):
+    """配置里可以只填地址，也可以填一个 https 网址（由组网工具或反向代理提供证书，转发到本机端口）。"""
+    return place.rstrip('/') if place.startswith('https://') else f'http://{place}:{PORT}'
+
+
 def write_links():
     """手机链接和连接页都只写进用户目录里的文件，不从网络上提供。"""
     c = config()
@@ -561,9 +566,10 @@ def write_links():
     places = [('在家：手机和电脑连同一个 Wi-Fi', home)]
     if c.get('awayHost'):
         places.append(('外出：两边都连上你的组网工具', c['awayHost']))
-    write_private('phone-link.txt', ''.join(f'http://{host}:{PORT}/#{PHONE_KEY}\n' for _, host in places))
-    cards = ''.join(f"<section><h2>{html.escape(name)}</h2>{qr.svg(f'http://{host}:{PORT}/#{PHONE_KEY}')}"
-                    f"<p>{html.escape(f'http://{host}:{PORT}')}</p></section>" for name, host in places)
+    places = [(name, page_url(place)) for name, place in places]
+    write_private('phone-link.txt', ''.join(f'{url}/#{PHONE_KEY}\n' for _, url in places))
+    cards = ''.join(f"<section><h2>{html.escape(name)}</h2>{qr.svg(f'{url}/#{PHONE_KEY}')}"
+                    f"<p>{html.escape(url)}</p></section>" for name, url in places)
     with open(os.path.join(HERE, 'connect.html'), encoding='utf-8') as f:
         write_private('connect.html', f.read().replace('{{cards}}', cards).replace('{{code}}', CODE))
 

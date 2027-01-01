@@ -167,6 +167,34 @@ python3 ~/.phone-remote/app/install.py away 100.64.0.5
 
 更新远程配置会把第 2、3 步的改动冲掉，要重新改一次。参考 [Shadowrocket 社区手册](https://github.com/LOWERTOP/Shadowrocket#tailscale)。
 
+### 想用 HTTPS（可选）
+
+默认的“外出”网址虽然是 `http`，但 Tailscale 已经全程加密，不做这一步也安全。做了可以去掉浏览器的“不安全”提示。不要用自签证书，手机要逐台手动信任。
+
+只适用于 Tailscale。先告诉用户：证书记录是公开的，别人能看到电脑名和网络名，但访问不了。用户同意后：
+
+1. 请用户打开 https://login.tailscale.com/admin/dns ，在 HTTPS Certificates 一栏点 Enable HTTPS。
+2. 运行 `tailscale serve status`。已经有别的内容在用，就停下来问用户；没有的话运行：
+
+   ```bash
+   tailscale serve --bg 18787
+   ```
+
+   只用 `serve`，不要用 `funnel`，它会把页面公开到整个互联网。
+3. 上一步会给出一个 `https://` 开头的网址，填进去：
+
+   ```bash
+   python3 ~/.phone-remote/app/install.py away https://my-mac.example.ts.net
+   ```
+
+4. 请用户重新扫“外出”二维码。网址变了，主屏幕上的旧图标也要重新添加。
+
+第一次打开要等一分钟左右申请证书，超时就再刷新一次。Shadowrocket 还要在规则最前面加一条 `DOMAIN-SUFFIX,ts.net,TAILSCALE`。
+
+不想用了：运行 `tailscale serve --https=443 off`，再用 `install.py away` 填回 `100.` 开头的地址。
+
+其他组网工具或反向代理能提供手机信任的证书时，也可以直接把它的 HTTPS 网址填进去。
+
 ### 连得上但很慢
 
 运行 `tailscale status`，手机那一行有 `relay` 表示没能直连，数据在绕道中转。可以依次试：手机用自己的流量，不接别人的热点；在路由器和光猫上打开 IPv6；请宽带运营商把光猫改成桥接。

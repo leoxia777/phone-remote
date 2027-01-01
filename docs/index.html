@@ -136,6 +136,8 @@ proxies:
   </ol>
   <p>更新远程配置会冲掉第 2、3 步，要重新改一次。详见 <a href="https://github.com/LOWERTOP/Shadowrocket#tailscale">社区手册</a>。</p></details>
   <p class="dim">Surge 和 Shadowrocket 还没有实测，界面名称可能略有出入。不要把 Tailscale 选成上网用的节点。</p>
+  <h3>想用 HTTPS</h3>
+  <p>可选，只适用于 Tailscale。外出网址虽然是 <code>http</code>，但 Tailscale 已经全程加密。想去掉浏览器的“不安全”提示，可以让 Claude 按安装说明开启 Tailscale 的正式证书，手机不用安装任何东西。电脑名和网络名会出现在公开的证书记录里，别人能看到，但访问不了。</p>
   <h3>连得上但很慢</h3>
   <p>多半是手机和电脑没能直连，数据在绕道中转。可以试试：手机用自己的流量，不接别人的热点；在家里的路由器和光猫上打开 IPv6。</p>
 </section>
