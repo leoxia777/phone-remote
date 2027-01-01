@@ -16,6 +16,7 @@ WAKE_SECONDS = 30         # 唤醒会话最多等这么久，之后撤回消息�
 KEEP_ITEMS = 300
 MAX_FILE = 200_000_000
 KEEP_FILES = 7 * 86400
+FAMILIES = ('fable', 'opus', 'sonnet', 'haiku')
 CAN_WAKE = sys.platform in ('darwin', 'win32')
 # 浏览器能直接看、又不会运行脚本的类型；其他一律只能下载
 PREVIEW = {
@@ -111,6 +112,15 @@ def can_wake(row):
     return bool(CAN_WAKE and row and re.fullmatch(r'local_[\w-]+', row['local']))
 
 
+def model_choices(offered, rows, now):
+    """能换的模型：桌面 App 里用过的具体型号，加上没用过的系列各自最新的一个。"""
+    known = {now, *(r['model'] for r in rows if r['source'] == 'app')}
+    used = {m for m in known if re.fullmatch(r'claude-[a-z]+(-\d+)+', m)}
+    newest = sorted(sorted(used), key=lambda m: [int(n) for n in re.findall(r'\d+', m)], reverse=True)
+    families = {m.split('-')[1] for m in used}
+    return newest + [m for m in offered if m in FAMILIES and m not in families]
+
+
 class Hub:
     def __init__(self):
         self.cv = threading.Condition()
@@ -143,7 +153,8 @@ class Hub:
         s = self.sessions[sid] = {
             'id': sid, 'cwd': row.get('cwd', ''), 'source': row.get('source', 'app'), 'state': 'idle',
             'seen': 0.0, 'at': row.get('at') or time.time(), 'items': [],
-            'inbox': old['inbox'] if old else [], 'live': None, 'asks': {}, **fields,
+            'inbox': old['inbox'] if old else [], 'live': None, 'asks': {},
+            'models': [], 'switch': old['switch'] if old else '', 'switch_sent': False, 'model': old['model'] if old else None, **fields,
         }
         for ask in (old['asks'] if old else {}).values():
             ask['answer'] = ask['answer'] or 'elsewhere'
@@ -160,7 +171,14 @@ class Hub:
     def hello(self, sid, data, items):
         cwd = str(data.get('cwd', ''))
         source = 'app' if data.get('entrypoint') == 'claude-desktop' else 'cli'
-        self.start(sid, items, cwd=cwd, source=source, state=data.get('state') or 'idle', seen=time.time())
+        models = [m for m in data.get('models') or [] if isinstance(m, str)] if source == 'app' else []
+        old, saved, now = self.sessions.get(sid) or {}, self.saved_model(sid), data.get('model')
+        # App 不知道手机上换过模型，会话重新启动后会用回原来的，这里再换一次；之后在 App 里换过就不管了
+        last = old.get('model') or ('', None)
+        want = old.get('switch') or (last[0] if last[1] == saved else '')
+        switch = want if models and now and want != now else ''
+        self.start(sid, items, switch=switch, switch_sent=False, cwd=cwd, source=source, state=data.get('state') or 'idle', seen=time.time(), models=models,
+                   model=(now, saved) if isinstance(now, str) else None)
 
     def show_sent(self, s, message):
         for fid in message['files']:
@@ -195,6 +213,8 @@ class Hub:
             if s['live'] is None and e.get('text') and not self.said(s, e['text']):
                 self.add(s, 'claude', text=e['text'])
             s['live'] = None
+            if e.get('model'):
+                s['model'] = (str(e['model']), self.saved_model(s['id']))
             if e.get('reason') != 'answer':
                 self.add(s, 'note', text='这一轮没有正常结束')
         elif kind == 'state':
@@ -212,9 +232,18 @@ class Hub:
             item = file_item(s['id'], str(e.get('id')))
             if item:
                 self.add(s, **{k: v for k, v in item.items() if k != 'at'})
+        elif kind == 'model':
+            # 电脑上又换了别的，就以电脑上的为准
+            s['switch'], s['model'] = '', (str(e.get('model')), self.saved_model(s['id']))
+            self.bump()
+            if e.get('problem'):
+                self.add(s, 'note', text=f"模型没有换成：{e['problem']}")
         elif kind == 'bye':
             s['seen'] = 0.0
             self.bump()
+
+    def saved_model(self, sid):
+        return (self.library.rows.get(sid) or {}).get('model', '')
 
     @staticmethod
     def said(s, text):
@@ -246,10 +275,14 @@ class Hub:
         folder = re.split(r'[/\\]', cwd.rstrip('/\\'))[-1]
         project = row['project'] if row else library.project_of(cwd)
         last = next((i for i in reversed(items) if i['kind'] in ('user', 'claude')), None)
+        now, saved = s.get('model') or ('', None)
+        offered = s.get('models') if is_online else None
+        model = now if saved == row.get('model', '') else row.get('model', '')
         return {
             'id': sid, 'title': row.get('title') or folder or '未命名会话',
             'project': project, 'pinned': row.get('pinned', False), 'group': row.get('group', ''), 'parent': row.get('parent', ''),
-            'model': row.get('model', ''), 'effort': row.get('effort', ''),
+            'model': model, 'models': model_choices(offered, self.library.rows.values(), model) if offered else [],
+            'switch': s.get('switch', '') if is_online else '', 'effort': row.get('effort', ''),
             'source': row.get('source') or s.get('source'), 'online': is_online,
             'state': s.get('state', 'idle') if is_online else 'idle',
             'at': max(s.get('at', 0), row.get('at', 0)), 'can_send': is_online or can_wake(row),
@@ -422,6 +455,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(409, 'hello first')
             s['seen'] = time.time()
             if path == '/mod/next':
+                if s['switch'] and not s['switch_sent']:  # 先换模型，再发后面的消息
+                    s['switch_sent'] = True
+                    return self.reply(200, json.dumps({'model': s['switch']}))
                 if not s['inbox']:
                     return self.reply(200)
                 m = s['inbox'].pop(0)
@@ -464,6 +500,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200) if self.open(sid) else self.reply(404)
         if path == '/send':
             return self.send(sid, data)
+        if path == '/model':
+            with hub.cv:
+                s, want = hub.sessions.get(sid), data.get('model')
+                if not hub.is_online(s) or s['switch'] or want not in hub.summary(sid)['models']:
+                    return self.reply(409)
+                s['switch'], s['switch_sent'] = want, False
+                hub.bump()
+                return self.reply(200)
         if path == '/decide':
             with hub.cv:
                 ask = (hub.sessions.get(sid) or {'asks': {}})['asks'].get(data.get('ask'))

@@ -70,10 +70,39 @@ export const describe = (tool: string, input: unknown) => {
   return `${tool}${what ? `：${String(what).slice(0, 160)}` : ''}`
 }
 
+// 能换成哪些模型。只给桌面 App：终端里的 /model 会连默认模型一起改掉
+async function models($: EngineInterface): Promise<readonly string[]> {
+  if ((await entrypoint($)) !== 'claude-desktop') return []
+  try {
+    const row = (await $.config.list()).find(r => r.key === 'model')
+    return row && !row.isLocked ? (row.options ?? []) : []
+  } catch {
+    return []
+  }
+}
+
+// 会话正忙时，引擎会等这一轮结束再换
+async function switchModel($: EngineInterface, model: string) {
+  const before = await $.session.model()
+  let text = ''
+  try {
+    text = (await $.command.run({ command: 'model', args: model })).text ?? ''
+  } catch (error) {
+    text = error instanceof Error ? error.message : String(error)
+  }
+  // 命令返回后，要过一会儿才读得到新模型
+  let now = await $.session.model()
+  for (let n = 0; n < 10 && now === before; n++) {
+    await $.clock.sleep(200)
+    now = await $.session.model()
+  }
+  await report($, { kind: 'model', model: now, ...(now === before ? { problem: text.slice(0, 300) } : {}) })
+}
+
 async function hello($: EngineInterface) {
   const state = (await $.session.info()).state?.status
   // 历史由本地服务从会话记录里读，这里只报到
-  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, entrypoint: await entrypoint($) })
+  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, entrypoint: await entrypoint($), models: await models($), model: await $.session.model() })
 }
 
 // 手机传来的文件放进会话的临时文件夹，Claude 读那里不用再问人
@@ -149,13 +178,21 @@ export const register: Register = on => {
       title: '发到手机',
     })
     let isPolling = false
+    let isKnown = false // mod 刚加载或刚更新，先报到一次
     $.clock.every(1000, async () => {
       if (isPolling) return
       isPolling = true
       try {
+        if (!isKnown) {
+          await hello($)
+          isKnown = true
+        }
         const got = await call($, '/mod/next')
-        if (got.status === 409) await hello($) // 第一次连上，或服务重启过
-        else if (got.ok && got.text) void submit($, JSON.parse(got.text))
+        if (got.status === 409) await hello($) // 服务重启过
+        else if (got.ok && got.text) {
+          const message = JSON.parse(got.text)
+          void (message.model ? switchModel($, message.model) : submit($, message))
+        }
       } catch {
         // 服务没开，下一秒再试
       } finally {
@@ -221,7 +258,7 @@ export const register: Register = on => {
     const done = await next(e)
     if (e.agentId === undefined) {
       await sending
-      await report($, { kind: 'reply', reason: e.reason, text: done.text })
+      await report($, { kind: 'reply', reason: e.reason, text: done.text, model: await $.session.model() })
     }
     return done
   })

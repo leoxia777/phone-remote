@@ -5,11 +5,13 @@ import type { On } from 'claude-code'
 import { clean, describe as summarize } from '../hooks/register'
 
 const answer = (status: number, text = '') => ({ value: { status, ok: status === 200, headers: {}, text } })
-const engine = (on: On, asUser = false, entrypoint = 'claude-desktop') => {
+const engine = (on: On, asUser = false, entrypoint = 'claude-desktop', model = () => 'claude-opus-5-6') => {
   on('session.id', () => ({ value: 's1' }))
+  on('session.model', () => ({ value: model() }))
   on('session.cwd', () => ({ value: '/repo' }))
   on('session.info', () => ({ value: { transcriptPath: '/t', scratchpadDir: '/tmp/s', state: { status: 'idle' } } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('config.list', () => ({ value: [{ key: 'model', label: 'Model', kind: 'choice', value: 'opus', options: ['opus', 'haiku'], provider: { plugin: 'engine', tier: 'core' }, isLocked: false }] as never }))
   on('tool.register', (_, e) => ({ value: { tool: e.name } }))
   mock.env(on, { HOME: '/home/u', CLAUDE_CODE_ENTRYPOINT: entrypoint })
   on('fs.read', (_, e) => {
@@ -77,9 +79,47 @@ for (const asUser of [false, true]) {
     await clock.advance(5000)
     expect(sent.join()).toBe(`hello:${asUser}`)
     expect([...origins].join()).toBe('http://127.0.0.1:4000')
-    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', entrypoint: 'claude-desktop' })
+    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', entrypoint: 'claude-desktop', models: ['opus', 'haiku'], model: 'claude-opus-5-6' })
   })
 }
+
+for (const [name, after, want] of [
+  ['works', 'claude-haiku-5-5', { kind: 'model', model: 'claude-haiku-5-5' }],
+  ['is refused', 'claude-opus-5-6', { kind: 'model', model: 'claude-opus-5-6', problem: 'answer' }],
+] as const) {
+  test(`switching the model ${name}`, async ($, on) => {
+    let ran = ''
+    let reads = 0
+    // 和真实引擎一样：命令返回后，先读到的还是旧模型
+    engine(on, false, 'claude-desktop', () => (ran && ++reads > 3 ? after : 'claude-opus-5-6'))
+    const clock = mock.clock(on)
+    const next = [answer(200, JSON.stringify({ model: 'haiku' }))]
+    const events: unknown[] = []
+    on('command.run', (_, e) => { ran = `/${e.command} ${e.args}`; return { text: 'answer' } })
+    on('http.fetch', (_, e) => {
+      if (e.url.endsWith('/mod/event')) events.push(JSON.parse(String(e.init?.body)))
+      return e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)
+    })
+    await $.session.start(START)
+    await clock.advance(6000)
+    expect(ran).toBe('/model haiku')
+    expect(events).toEqual([want])
+  })
+}
+
+test('a terminal session offers no models', async ($, on) => {
+  engine(on, false, 'cli')
+  const clock = mock.clock(on)
+  const next = [answer(409)]
+  let hello = ''
+  on('http.fetch', (_, e) => {
+    if (e.url.endsWith('/mod/hello')) hello = String(e.init?.body)
+    return e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)
+  })
+  await $.session.start(START)
+  await clock.advance(3000)
+  expect(JSON.parse(hello).models).toEqual([])
+})
 
 test('a file from the phone lands in the scratchpad and is named in the message', async ($, on) => {
   engine(on)

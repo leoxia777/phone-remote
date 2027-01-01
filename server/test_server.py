@@ -190,6 +190,58 @@ class T(unittest.TestCase):
         got = {s['id']: (s['model'], s['effort']) for s in feed()['sessions']}
         self.assertEqual((got['app1'], got['term1']), (('claude-opus-5-6', 'high'), ('claude-haiku-5-5-20260101', '')))
 
+    def test_switch_model(self):
+        app_session('a', model='claude-opus-5-5', effort='high')
+        app_session('c', model='claude-opus-5-6')
+        server.hub.library.scan()
+        hello = {'cwd': '/x/work', 'entrypoint': 'claude-desktop', 'models': ['default', 'opus', 'haiku', 'opusplan']}
+        mod('a', 'hello', hello)
+        self.assertEqual(session('a')['models'], ['claude-opus-5-6', 'claude-opus-5-5', 'haiku'])
+        for bad in ('opusplan', 'x; rm', None, ['haiku']):
+            self.assertEqual(phone('/model', {'sid': 'a', 'model': bad})[0], 409)
+        self.assertEqual(phone('/model', {'sid': 'c', 'model': 'haiku'})[0], 409)  # 没在运行
+        self.assertEqual(phone('/model', {'sid': 'a', 'model': 'haiku'})[0], 200)
+        self.assertEqual(phone('/model', {'sid': 'a', 'model': 'claude-opus-5-6'})[0], 409)  # 一次换一个
+        phone('/send', {'sid': 'a', 'text': '继续'})
+        self.assertEqual(json.loads(mod('a', 'next')[1]), {'model': 'haiku'})
+        self.assertEqual(json.loads(mod('a', 'next')[1])['text'], '继续')
+        self.assertEqual((session('a')['switch'], session('a')['model']), ('haiku', 'claude-opus-5-5'))
+        mod('a', 'event', {'kind': 'model', 'model': 'claude-haiku-5-5'})
+        self.assertEqual((session('a')['switch'], session('a')['model']), ('', 'claude-haiku-5-5'))
+        app_session('a', model='claude-opus-5-6')  # 之后又在电脑上换了
+        server.hub.library.scan()
+        self.assertEqual(session('a')['model'], 'claude-opus-5-6')
+        mod('a', 'event', {'kind': 'model', 'model': 'claude-opus-5-6', 'problem': '用不了'})
+        self.assertIn('模型没有换成：用不了', texts('a'))
+        mod('new', 'hello', {**hello, 'model': 'claude-sonnet-5-6'})  # App 还没写进文件
+        self.assertEqual(session('new')['model'], 'claude-sonnet-5-6')
+        self.assertEqual(session('new')['models'], ['claude-opus-5-6', 'claude-sonnet-5-6', 'haiku'])
+        mod('b', 'hello', {**hello, 'entrypoint': 'cli'})  # 终端里换会改掉默认模型，不提供
+        self.assertEqual(session('b')['models'], [])
+
+    def test_switched_model_survives_a_restart(self):
+        app_session('a', model='claude-opus-5-6')
+        server.hub.library.scan()
+        hello = {'cwd': '/x/work', 'entrypoint': 'claude-desktop', 'models': ['haiku'], 'model': 'claude-opus-5-6'}
+        mod('a', 'hello', hello)
+        self.assertEqual(mod('a', 'next')[1], '')
+        mod('a', 'event', {'kind': 'model', 'model': 'claude-haiku-5-5'})
+        mod('a', 'event', {'kind': 'bye'})
+        self.assertEqual(session('a')['model'], 'claude-haiku-5-5')
+        phone('/send', {'sid': 'a', 'text': '醒醒'})
+        mod('a', 'hello', hello)  # App 按自己记的模型重新启动了它
+        self.assertEqual(json.loads(mod('a', 'next')[1]), {'model': 'claude-haiku-5-5'})
+        self.assertEqual(json.loads(mod('a', 'next')[1])['text'], '醒醒')
+        mod('a', 'event', {'kind': 'model', 'model': 'claude-opus-5-6', 'problem': '用不了'})
+        mod('a', 'hello', hello)  # 没换成就不再反复试
+        self.assertEqual(mod('a', 'next')[1], '')
+        mod('a', 'event', {'kind': 'reply', 'reason': 'answer', 'text': '', 'model': 'claude-haiku-5-5'})
+        self.assertEqual(session('a')['model'], 'claude-haiku-5-5')
+        app_session('a', model='claude-sonnet-5-6')  # 之后在 App 里选了别的
+        server.hub.library.scan()
+        mod('a', 'hello', {**hello, 'model': 'claude-sonnet-5-6'})
+        self.assertEqual((session('a')['model'], mod('a', 'next')[1]), ('claude-sonnet-5-6', ''))
+
     def test_unknown_sidebar_format_keeps_the_list(self):
         app_session('app1')
         with open(library.APP_CONFIG, 'w') as f:

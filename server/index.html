@@ -83,7 +83,11 @@ button:disabled,textarea:disabled{opacity:.5}
 #bar button{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%}
 #bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #attach{background:none;color:var(--dim)}
-#model{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#model{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;font-size:14px;color:var(--dim);border-radius:10px}
+#model span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#model.can::after{content:"";flex:none;width:6px;height:6px;margin:-4px 4px 0 0;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#model select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+#model:has(select:focus-visible){outline:3px solid var(--warn);outline-offset:-2px}
 #picked{display:flex;flex-direction:column;gap:2px;padding:2px 4px 2px 10px;font-size:14px;border-bottom:1px solid var(--line)}
 #picked div{display:flex;align-items:center;gap:10px}
 #picked span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -103,7 +107,7 @@ textarea{display:block;width:100%;font:inherit;max-height:140px;padding:9px 10px
 <button id="others" hidden></button>
 <section id="asks" aria-label="等待批准"></section>
 <p id="closed" hidden>这个会话没开着，只能看。在电脑上打开它，就能从手机发消息。</p>
-<form id="form" hidden><div id="picked" hidden></div><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><input type="file" id="files" multiple hidden><div id="bar"><button type="button" id="attach" aria-label="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span id="model"></span><button class="yes" id="send" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></form>
+<form id="form" hidden><div id="picked" hidden></div><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><input type="file" id="files" multiple hidden><div id="bar"><button type="button" id="attach" aria-label="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><div id="model"><span id="model-now"></span><select id="models" aria-label="模型" hidden></select></div><button class="yes" id="send" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></form>
 <script>
 const $ = id => document.getElementById(id)
 // 记住密钥：以后不带 # 打开、刷新或从书签进来都不用再扫码
@@ -142,9 +146,11 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const setText = (n, text) => { if (n.textContent !== text) n.textContent = text }
 const short = text => text.length > 7 ? text.slice(0, 6) + '…' : text
 const EFFORT = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
+const FAMILIES = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }
 // claude-opus-5-6 显示成 Opus 5.6；认不出的原样显示
 const modelName = id => {
   const [, name, version] = id.match(/^claude-([a-z]+)-(\d{1,2}(?:-\d{1,2})?)(?!\d)/) || []
+  if (FAMILIES[id]) return `${FAMILIES[id]} 最新版`
   return name ? `${name[0].toUpperCase()}${name.slice(1)} ${version.replace('-', '.')}` : id
 }
 const ago = t => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? '刚刚' : m < 60 ? `${Math.floor(m)} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(t * 1000).toLocaleDateString('zh-CN') }
@@ -293,7 +299,7 @@ function render() {
   setText($('state'), link || (s && !got.has(open) ? '正在读取…' : s ? status(s) : asking ? `${asking} 个等你批准` : ''))
   $('text').placeholder = s ? `发给「${short(s.title)}」` : ''   // 全名在页面顶上
   $('form').hidden = !s?.can_send
-  setText($('model'), s?.model ? `${modelName(s.model)}${s.effort ? `，强度${EFFORT[s.effort] || s.effort}` : ''}` : '')
+  drawModel(s)
   $('closed').hidden = !s || s.can_send
   // 固定在屏幕底部，收起的分组里有也看得到；放在列表外面，出现时不会把列表推走
   const waiting = sessions.filter(x => x.id !== open && x.online && x.asks)
@@ -301,6 +307,30 @@ function render() {
   setText($('others'), waiting.length === 1 ? `「${short(waiting[0].title)}」等你批准` : `${inside ? '另有 ' : ''}${waiting.length} 个会话等你批准，看第一个`)
   if (inside) { $('empty').hidden = true; $('text').disabled = $('attach').disabled = isSending; fit(); renderLog() }
   else { $('asks').replaceChildren(); renderList() }
+}
+function drawModel(s) {
+  const now = s?.model ? `${modelName(s.model)}${s.effort ? `，强度${EFFORT[s.effort] || s.effort}` : ''}` : ''
+  setText($('model-now'), s?.switch ? `${s.state === 'busy' ? '这轮结束后换成' : '正在换成'} ${modelName(s.switch)}` : now)
+  const list = s?.models || [], can = list.length > 0 && !s.switch, box = $('models')
+  $('model').classList.toggle('can', can)
+  box.hidden = !can
+  const key = JSON.stringify([open, s?.model, list])
+  if (box.dataset.key === key) return   // 选单开着时重画，手机会把它收起来
+  box.dataset.key = key
+  const group = el('optgroup')
+  group.label = '只换这个会话。下一条消息会重读整个对话，多用一些额度'
+  group.append(...(list.includes(s?.model) || !s?.model ? list : [s.model, ...list]).map(m => {
+    const o = el('option', '', modelName(m)); o.value = m; return o
+  }))
+  box.replaceChildren(group)
+  box.value = s?.model || ''
+}
+$('models').onchange = async () => {
+  const sid = open, model = $('models').value
+  const r = await call('/model', { sid, model }).catch(() => null)
+  $('models').dataset.key = ''
+  link = r?.ok ? '' : '模型没换成，请重试'
+  render()
 }
 function show(sid) {
   order = []; listed = ''
