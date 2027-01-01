@@ -13,7 +13,22 @@
 - 不要把 18787 端口映射到公网，不要关闭系统防火墙。
 - 某一步失败，先看报错再处理；不要跳过，也不要说装好了。
 
-## 1. 检查环境
+## 1. 看已经装了什么
+
+已经有的不要重装，只补缺的。先运行：
+
+```bash
+python3 ~/.phone-remote/app/install.py status
+```
+
+Windows 用 `py "$HOME\.phone-remote\app\install.py" status`。
+
+- **提示没有这个文件**：多半没装过，从第 2 步开始。但如果 `~/.claude/skills/phone-remote` 已经存在，说明代码装在别的文件夹，先问用户在哪里，在那个文件夹里更新，不要再下载一份。
+- **能运行**：把结果告诉用户。要更新就做第 3 步的“已经下载过”；服务、mod 都正常并且是最新的，直接跳到还没做的那一步，比如连接手机或外出使用。
+
+## 2. 检查环境
+
+版本够就用现有的，不要重装或升级。
 
 | 需要 | 检查 | 没有时 |
 |---|---|---|
@@ -25,7 +40,17 @@ Linux 没有常驻脚本，请看 README 里的 Docker 部署。
 
 终端版低于这个版本时，mod 会整个加载失败，不会有提示。
 
-## 2. 下载并安装
+## 3. 下载并安装
+
+**已经下载过**，就更新它，不要重新下载：
+
+```bash
+git -C ~/.phone-remote/app pull --ff-only
+```
+
+再运行下面的 `install.py`。它会比对版本，已经是最新的 mod 和服务会跳过，密钥和连好的手机不受影响。
+
+**没下载过**：
 
 macOS：
 
@@ -47,11 +72,12 @@ git clone https://github.com/leoxia777/phone-remote.git "$HOME\.phone-remote\app
 py "$HOME\.phone-remote\app\install.py"
 ```
 
-- 已经下载过，就在那个文件夹里 `git pull`，再运行一次 `install.py`。
 - 提示“没有安装：下面的位置已经装过”时，把列出的位置告诉用户，同意后加 `--replace` 重新运行。
 - 请用户：系统弹出防火墙提示时点“允许”；Windows 只勾“专用网络”。
 
-## 3. 连接手机
+## 4. 连接手机
+
+手机已经连过并且还能用，就跳过。
 
 安装程序会在电脑浏览器里打开连接页。请用户：
 
@@ -61,9 +87,9 @@ py "$HOME\.phone-remote\app\install.py"
 
 连接页关掉了，用 `install.py connect` 再打开。
 
-## 4. 外出时也能用（可选）
+## 5. 外出时也能用（可选）
 
-问用户要不要在外面用。不需要就跳过。
+问用户要不要在外面用。不需要就跳过。`install.py status` 里已经有外出地址，说明电脑这边设置过，问用户手机在外面能不能打开，能就跳过。
 
 phone-remote 不绑定任何组网工具，只要手机能访问到电脑的 18787 端口就行。用户已经有组网工具，就直接用它。没有的话，按下表推荐：
 
@@ -74,7 +100,9 @@ phone-remote 不绑定任何组网工具，只要手机能访问到电脑的 187
 | iPhone，只有中国大陆区账户 | 贝锐蒲公英、节点小宝等 | App Store 里的同一款。两边必须用同一种工具 |
 | 手机要一直开着代理 | Tailscale | 不装 Tailscale，用代理 App 内置的，见下面“手机要一直开代理” |
 
-电脑上装 Tailscale：macOS 运行 `brew install --cask tailscale-app`，没有 Homebrew 就从 https://tailscale.com/download 下载；Windows 运行 `winget install Tailscale.Tailscale`。请用户输入系统密码、允许网络扩展和 VPN 配置，并登录。它只接管设备之间的流量，不改系统代理；提醒用户不要选 Exit Node（出口节点）。点登录没有反应时，退出再打开 Tailscale，或运行 `tailscale login`，把它给出的网址打开给用户。
+先看电脑上有没有 Tailscale：macOS 看 `/Applications/Tailscale.app` 或 `tailscale` 命令在不在，Windows 运行 `tailscale version`。已经有就不要再装，也不要换安装方式；运行 `tailscale status`，已经登录就直接填地址。
+
+没有时再装：macOS 运行 `brew install --cask tailscale-app`，没有 Homebrew 就从 https://tailscale.com/download 下载；Windows 运行 `winget install Tailscale.Tailscale`。请用户输入系统密码、允许网络扩展和 VPN 配置，并登录。它只接管设备之间的流量，不改系统代理；提醒用户不要选 Exit Node（出口节点）。点登录没有反应时，退出再打开 Tailscale，或运行 `tailscale login`，把它给出的网址打开给用户。
 
 macOS 上找不到 `tailscale` 命令时，用完整路径 `/Applications/Tailscale.app/Contents/MacOS/Tailscale`。
 
@@ -88,9 +116,11 @@ python3 ~/.phone-remote/app/install.py away 100.64.0.5
 
 ### 手机要一直开代理
 
-手机同一时间只能开一个 VPN，开了 Tailscale，代理就会断开。先问用户手机上用的是哪个代理 App，再让它自己连 Tailscale。Stash、Surge 和 Shadowrocket 都有这个功能，这里只实测过 iPhone 上的 Stash。
+手机同一时间只能开一个 VPN，开了 Tailscale，代理就会断开。先问用户手机上用的是哪个代理 App，再让它自己连 Tailscale，不用装 Tailscale App。
 
-Stash 需要 3.6 或更高版本：
+都做完后扫“外出”二维码。不要把 Tailscale 选成上网用的节点或出口节点，其他流量照旧走代理。
+
+#### Stash（3.6 或更高版本，已在 iPhone 上实测）
 
 1. 把下面的内容存成 `phone-remote.stoverride`，请用户传到手机（Mac 可以用隔空投送），用 Stash 打开并导入。
 
@@ -103,23 +133,51 @@ Stash 需要 3.6 或更高版本：
        hostname: my-phone
    ```
 
-2. 在 Stash 的覆写（Override）页面确认它已启用，然后重新启动 Stash。
+2. 在覆写（Override）页面确认它已启用，然后重新启动 Stash。
 3. 在代理列表里打开 `my-tailnet` 的菜单，进入 Tailscale 页面，点“开始认证”（Start Authentication），用和电脑相同的账号登录。
-4. 扫“外出”二维码。
 
-不用另写分流规则，电脑的地址会自动走 Tailscale，其他流量照旧走代理。不要把 `my-tailnet` 选成上网用的节点。其他代理 App 请查它的官方文档。
+电脑的地址会自动走 Tailscale，不用另写规则。参考 [Stash 文档](https://stash.wiki/proxy-protocols/proxy-types#tailscale)。
+
+#### Surge（iOS 5.21 或更高版本，按官方手册整理，没有实测）
+
+1. 用的是托管配置（订阅）时不能直接改，先复制成一份本地配置。
+2. 新增一个代理策略，类型选 Tailscale，在它的编辑页面里登录，用和电脑相同的账号。Surge 会自己写好配置，结果类似这样：
+
+   ```ini
+   [Proxy]
+   My Tailnet = tailscale, section-name=my-tailnet
+
+   [Tailscale my-tailnet]
+   interactive-login = true
+   ```
+
+   只粘贴这段不会登录，必须在编辑页面里完成一次。
+
+电脑的地址会自动走 Tailscale，不用另写规则。参考 [Surge 手册](https://manual.nssurge.com/policies/tailscale.html)。
+
+#### Shadowrocket（2.2.89 或更高版本，按社区手册和用户反馈整理，没有实测）
+
+1. 在“设置”里打开 Tailscale，启用它，用和电脑相同的账号登录；也可以填 Tailscale 管理后台生成的认证密钥。密钥等同于密码，请用户自己填，不要发到会话里。
+2. 编辑正在用的配置，在“通用”的“TUN 旁路路由”里删掉 `100.64.0.0/10`。不删的话，能看到电脑但打不开页面。
+3. 在规则最前面加一条。已有的 `100.64.0.0/10` 走 DIRECT 的规则要删掉：
+
+   ```
+   IP-CIDR,100.64.0.0/10,TAILSCALE,no-resolve
+   ```
+
+更新远程配置会把第 2、3 步的改动冲掉，要重新改一次。参考 [Shadowrocket 社区手册](https://github.com/LOWERTOP/Shadowrocket#tailscale)。
 
 ### 连得上但很慢
 
 运行 `tailscale status`，手机那一行有 `relay` 表示没能直连，数据在绕道中转。可以依次试：手机用自己的流量，不接别人的热点；在路由器和光猫上打开 IPv6；请宽带运营商把光猫改成桥接。
 
-## 5. 检查并收尾
+## 6. 检查并收尾
 
 ```bash
 python3 ~/.phone-remote/app/install.py status
 ```
 
-应该看到服务正在运行、列出会话总数，以及 mod 的安装位置。
+应该看到服务正在运行、会话总数，以及 mod 的安装位置，并且没有“不是最新的”。
 
 最后告诉用户：**已经开着的会话要重启才会连上**。请用户在手头的任务都停下后，完全退出再打开 Claude App；终端里的会话退出后用 `claude --resume` 打开。你自己也运行在其中一个会话里，所以不要替用户退出。
 

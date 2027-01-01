@@ -34,6 +34,10 @@ table{width:100%;border-collapse:collapse;background:var(--card);border:1px soli
 th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);min-width:130px}
 th{font-size:15px;color:var(--dim)}
 code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+details{margin:0 0 10px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+summary span{font-weight:400;font-size:15px;color:var(--dim);margin-left:6px}
+details code,details pre{background:var(--bg)}
 pre{margin:10px 0;padding:14px 16px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
 a{color:inherit;text-underline-offset:3px}
 footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
@@ -47,7 +51,7 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);fon
     <h1>离开电脑，<br>用手机接着聊 Claude Code</h1>
     <p>在手机浏览器里打开电脑上的会话：看进度、发消息、批准操作、收发文件。回到电脑，还是同一个会话。</p>
     <div class="ask"><code id="ask">按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</code><button id="copy">复制，发给 Claude Code</button></div>
-    <p class="dim">Claude 会自己完成安装。你只需要点允许、输密码和扫码。</p>
+    <p class="dim">Claude 会自己完成安装，已经装好的部分会跳过。你只需要点允许、输密码和扫码。更新时也发这句话。</p>
   </div>
   <div class="shots"><img src="list.jpg" width="415" height="898" alt="手机上的会话列表，按置顶、分组和项目归类，子会话收在上级下面"><img src="session.jpg" width="415" height="898" alt="手机上的一个会话，里面有对话和收发的文件"></div>
 </header>
@@ -103,7 +107,8 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);fon
   </table></div>
   <p class="dim">手机和电脑必须用同一种组网工具。不要把端口直接映射到公网。</p>
   <h3 id="proxy">手机要一直开代理</h3>
-  <p>手机同一时间只能开一个 VPN，另装 Tailscale 会让代理断开。Stash、Surge 和 Shadowrocket 都能自己连 Tailscale，代理照常可用。下面是 iPhone 上 Stash（3.6 或更高版本）的做法，其他 App 没有实测过。</p>
+  <p>手机同一时间只能开一个 VPN，另装 Tailscale 会让代理断开。下面三个 App 都能自己连 Tailscale，代理照常可用。设置好后，扫连接页上的“外出”二维码。</p>
+  <details open><summary>Stash <span>3.6 或更高版本，已实测</span></summary>
   <ol>
     <li>在电脑上把下面的内容存成 <code>phone-remote.stoverride</code>，传到手机，用 Stash 打开并导入。也可以让 Claude 帮你生成这个文件。
 <pre>name: 连回电脑
@@ -114,9 +119,23 @@ proxies:
     hostname: my-phone</pre></li>
     <li>在覆写（Override）页面启用它，重新启动 Stash。</li>
     <li>在代理列表里打开 <code>my-tailnet</code> 的菜单，进入 Tailscale 页面，用和电脑相同的账号登录。</li>
-    <li>扫连接页上的“外出”二维码。</li>
+  </ol></details>
+  <details><summary>Surge <span>iOS 5.21 或更高版本，按官方手册整理</span></summary>
+  <ol>
+    <li>用的是订阅来的托管配置时，先复制成一份本地配置，才能修改。</li>
+    <li>新增一个代理策略，类型选 Tailscale。</li>
+    <li>在它的编辑页面里登录，用和电脑相同的账号。</li>
   </ol>
-  <p class="dim">不用写分流规则。不要把 my-tailnet 选成上网用的节点。</p>
+  <p>不用写规则，电脑的地址会自动走 Tailscale。详见 <a href="https://manual.nssurge.com/policies/tailscale.html">Surge 手册</a>。</p></details>
+  <details><summary>Shadowrocket <span>2.2.89 或更高版本，按社区手册整理</span></summary>
+  <ol>
+    <li>在“设置”里打开 Tailscale，启用它，用和电脑相同的账号登录。</li>
+    <li>编辑正在用的配置，在“通用”的“TUN 旁路路由”里删掉 <code>100.64.0.0/10</code>。不删的话，能看到电脑但打不开页面。</li>
+    <li>在规则最前面加一条，原来让这个网段直连的规则要删掉：
+<pre>IP-CIDR,100.64.0.0/10,TAILSCALE,no-resolve</pre></li>
+  </ol>
+  <p>更新远程配置会冲掉第 2、3 步，要重新改一次。详见 <a href="https://github.com/LOWERTOP/Shadowrocket#tailscale">社区手册</a>。</p></details>
+  <p class="dim">Surge 和 Shadowrocket 还没有实测，界面名称可能略有出入。不要把 Tailscale 选成上网用的节点。</p>
   <h3>连得上但很慢</h3>
   <p>多半是手机和电脑没能直连，数据在绕道中转。可以试试：手机用自己的流量，不接别人的热点；在家里的路由器和光猫上打开 IPv6。</p>
 </section>

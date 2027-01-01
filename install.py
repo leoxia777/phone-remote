@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """一条命令装好 phone-remote。macOS 用 python3，Windows 用 py。
 
-python3 install.py               安装或更新：装 mod、装本地服务、打开手机连接页
+python3 install.py               安装或更新：装 mod、装本地服务、打开手机连接页；已经是最新的部分会跳过
 python3 install.py status        检查每一步是否正常
 python3 install.py connect       再次打开手机连接页
 python3 install.py away 地址     填上组网工具给这台电脑的地址，外出时用；填 off 去掉
@@ -31,10 +31,12 @@ def show_page():
 
 
 def install(is_replace=False):
-    mod.install(None, is_replace)
+    is_mod_new = mod.install(None, is_replace)
     service.install()
     show_page()
-    print('还差两步要人来做：用手机扫页面上的二维码；退出再打开 Claude，让已经开着的会话也加载。')
+    print('还没连过手机的话，用手机扫页面上的二维码。')
+    if is_mod_new:
+        print('还要退出再打开 Claude，让已经开着的会话也加载。')
 
 
 def loaded():
@@ -49,17 +51,22 @@ def status():
     service.status()
     if service.is_up():
         rows = loaded()
+        print(f"外出地址：{config().get('awayHost') or '没有填'}")
         print(f"会话：共 {len(rows)} 个，其中 {sum(r['online'] for r in rows)} 个正在运行并已连上")
     mod.status()
+
+
+def config():
+    if not os.path.exists(CONFIG):
+        return {}
+    with open(CONFIG, encoding='utf-8') as f:
+        return json.load(f)
 
 
 def away(host):
     if host != 'off' and not re.fullmatch(r'[A-Za-z0-9.-]{1,50}', host):
         sys.exit('只填地址本身，比如 100.64.0.5 或 my-mac.example.net，不带 http:// 和端口')
-    data = {}
-    if os.path.exists(CONFIG):
-        with open(CONFIG, encoding='utf-8') as f:
-            data = json.load(f)
+    data = config()
     data.pop('awayHost', None)
     if host != 'off':
         data['awayHost'] = host
@@ -76,7 +83,7 @@ def reset():
         if os.path.exists(path):
             os.remove(path)
     shutil.rmtree(os.path.join(service.HOME, 'files'), ignore_errors=True)  # 旧手机上还留着文件地址
-    service.install()
+    service.install(is_forced=True)
     show_page()
     print('旧的链接、连接码和已连上的手机都失效了，收发过的文件副本也已清空。')
 

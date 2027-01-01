@@ -56,6 +56,20 @@ class T(unittest.TestCase):
         self.assertTrue(self.run_it('install')[0])
         self.assertTrue(self.has(self.home) and not os.path.exists(extra))
 
+    def test_same_version_is_not_copied_again(self):
+        self.run_it('install')
+        path = os.path.join(mod.user_target(), 'hooks/register.ts')
+        os.utime(path, (1, 1))
+        os.makedirs(os.path.join(mod.user_target(), '.claude-plugin/types'))  # Claude Code 加载后会生成
+        ok, text = self.run_it('install')
+        self.assertTrue(ok and '没有重装' in text and os.stat(path).st_mtime == 1)
+        self.assertNotIn('不是最新的', self.run_it('status')[1])
+        with open(path, 'a') as f:
+            f.write('// 旧版')
+        self.assertIn('不是最新的', self.run_it('status')[1])
+        self.run_it('install')
+        self.assertTrue(mod.is_current(mod.user_target()))
+
     def test_parent_folder_counts(self):
         self.run_it('install', '--project', os.path.dirname(self.a))
         self.assertFalse(self.run_it('install', '--project', self.a)[0])

@@ -79,7 +79,7 @@ python3 server/mod.py install
 
 phone-remote 不绑定组网工具，手机能访问到电脑的 18787 端口就行，比如 Tailscale、ZeroTier、贝锐蒲公英。用 `install.py away` 填上地址，连接页就会多一个外出用的二维码。
 
-手机要一直开代理时，不要另装 Tailscale，改用代理 App 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
+手机要一直开代理时，不要另装 Tailscale，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
 
 换手机或链接失效时，在浏览器打开 `http://电脑地址:18787`，输入连接码。连接码在连接页上，请提前记到密码管理器里。
 

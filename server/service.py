@@ -5,13 +5,14 @@ python3 server/service.py install     安装并启动；改了配置或挪了文
 python3 server/service.py status      看是否在运行
 python3 server/service.py uninstall   停止并移除，密钥和配置会保留
 """
-import json, os, plistlib, subprocess, sys, time, urllib.error, urllib.request
+import glob, hashlib, json, os, plistlib, subprocess, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(HERE, 'server.py')
 HOME = os.environ.get('PHONE_REMOTE_HOME') or os.path.join(os.path.expanduser('~'), '.phone-remote')
 LOG = os.path.join(HOME, 'service.log')
 LABEL = 'phone-remote'
+STAMP = os.path.join(HOME, 'installed')  # 上次装的是哪一版，用来判断要不要重装
 PLIST = os.path.expanduser(f'~/Library/LaunchAgents/{LABEL}.plist')
 
 
@@ -97,8 +98,45 @@ def runner():
     return run
 
 
-def install():
+def stamp():
+    """服务启动时读的东西：代码、连接页模板、配置、用哪个 Python。index.html 每次打开都重新读，不算。"""
+    paths = [p for p in sorted(glob.glob(os.path.join(HERE, '*.py'))) if not os.path.basename(p).startswith('test_')]
+    found = hashlib.sha256(f'{sys.executable}\n{HERE}'.encode())
+    for path in [*paths, os.path.join(HERE, 'connect.html'), os.path.join(HOME, 'config.json')]:
+        if os.path.exists(path):
+            with open(path, 'rb') as f:
+                found.update(f.read())
+    return found.hexdigest()
+
+
+def is_registered():
+    """登录后会不会自动启动。光看端口不够，可能是手动运行的。"""
+    if sys.platform == 'darwin':
+        try:
+            with open(PLIST, 'rb') as f:
+                is_same = f.read() == mac_plist()
+        except FileNotFoundError:
+            return False
+        return is_same and subprocess.run(['launchctl', 'print', f'gui/{os.getuid()}/{LABEL}'], capture_output=True).returncode == 0
+    return subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
+                           f'Get-ScheduledTask -TaskName {LABEL} -ErrorAction Stop'], capture_output=True).returncode == 0
+
+
+def is_current():
+    try:
+        with open(STAMP) as f:
+            is_same = f.read() == stamp()
+    except FileNotFoundError:
+        return False
+    return is_same and is_up() and is_registered()
+
+
+def install(is_forced=False):
+    """返回有没有改动；已经是最新的并且在运行就不动。"""
     run = runner()
+    if not is_forced and is_current():
+        print('本地服务已经是最新的，正在运行，没有重装。')
+        return False
     os.makedirs(HOME, mode=0o700, exist_ok=True)
     os.chmod(HOME, 0o700)
     run('uninstall')
@@ -108,19 +146,25 @@ def install():
     run('install')
     for _ in range(20):
         if is_up():
+            with open(STAMP, 'w') as f:
+                f.write(stamp())
             print('本地服务已装好并在运行，登录电脑后会自动启动。')
-            return
+            return True
         time.sleep(0.5)
     sys.exit(f'服务装上了但没有启动成功，看看日志：{LOG}')
 
 
 def uninstall():
     runner()('uninstall')
+    if os.path.exists(STAMP):
+        os.remove(STAMP)
     print(f'本地服务已移除。密钥、配置和收发的文件还在 {HOME}')
 
 
 def status():
-    print(f'本地服务：正在运行，端口 {port()}' if is_up() else '本地服务：没有运行')
+    if not is_up():
+        return print('本地服务：没有运行')
+    print(f"本地服务：正在运行，端口 {port()}{'' if is_current() else '（不是最新的，再运行一次安装）'}")
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_service.py"""
-import os, plistlib, unittest
+import contextlib, io, os, plistlib, tempfile, unittest
 from unittest import mock
 
 import service
@@ -22,8 +22,24 @@ class T(unittest.TestCase):
     def test_windows_uninstall_registers_nothing(self):
         self.assertNotIn('New-ScheduledTask', service.windows_script('uninstall'))
 
+    def test_installs_again_only_when_something_changed(self):
+        home, ran = tempfile.mkdtemp(), []
+        up = lambda: bool(ran) and ran[-1] == 'install'
+        with mock.patch.multiple(service, HOME=home, STAMP=os.path.join(home, 'installed'), runner=lambda: ran.append,
+                                 is_up=up, is_registered=up), mock.patch('time.sleep'), contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(service.install())
+            self.assertFalse(service.install())
+            self.assertEqual(ran, ['uninstall', 'install'])
+            with open(os.path.join(home, 'config.json'), 'w') as f:
+                f.write('{"awayHost": "100.64.0.5"}')
+            self.assertTrue(service.install())          # 改了配置
+            self.assertTrue(service.install(is_forced=True))  # 换了密钥
+            ran.append('uninstall')                     # 停了
+            self.assertTrue(service.install())
+            service.uninstall()
+            self.assertFalse(os.path.exists(service.STAMP))
+
     def test_link_follows_the_address(self):
-        import tempfile
         with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': tempfile.mkdtemp()}):
             import server
             path = os.path.join(server.HOME, 'phone-link.txt')
