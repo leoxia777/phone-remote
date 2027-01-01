@@ -34,6 +34,7 @@ table{width:100%;border-collapse:collapse;background:var(--card);border:1px soli
 th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);min-width:130px}
 th{font-size:15px;color:var(--dim)}
 code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+pre{margin:10px 0;padding:14px 16px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
 a{color:inherit;text-underline-offset:3px}
 footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
 @media (max-width:760px){.hero{grid-template-columns:1fr;gap:36px;padding:40px 0}h1{font-size:27px}h2{font-size:23px}th,td{min-width:0;padding:10px 8px;font-size:15px}}
@@ -98,8 +99,26 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);fon
     <tr><td>安卓</td><td>电脑和手机都用 Tailscale，手机从<a href="https://pkgs.tailscale.com/stable/#android">官方下载页</a>装 APK</td></tr>
     <tr><td>iPhone，有海外区 Apple 账户</td><td>电脑和手机都用 Tailscale</td></tr>
     <tr><td>iPhone，只有中国大陆区账户</td><td>电脑和手机都用贝锐蒲公英、节点小宝等国内能下载的工具</td></tr>
+    <tr><td>要一直开着代理</td><td>电脑用 Tailscale，手机用代理 App 内置的 Tailscale</td></tr>
   </table></div>
   <p class="dim">手机和电脑必须用同一种组网工具。不要把端口直接映射到公网。</p>
+  <h3 id="proxy">手机要一直开代理</h3>
+  <p>手机同一时间只能开一个 VPN，另装 Tailscale 会让代理断开。Stash、Surge 和 Shadowrocket 都能自己连 Tailscale，代理照常可用。下面是 iPhone 上 Stash（3.6 或更高版本）的做法，其他 App 没有实测过。</p>
+  <ol>
+    <li>在电脑上把下面的内容存成 <code>phone-remote.stoverride</code>，传到手机，用 Stash 打开并导入。也可以让 Claude 帮你生成这个文件。
+<pre>name: 连回电脑
+desc: 通过 Tailscale 访问家里的电脑
+proxies:
+  - name: my-tailnet
+    type: tailscale
+    hostname: my-phone</pre></li>
+    <li>在覆写（Override）页面启用它，重新启动 Stash。</li>
+    <li>在代理列表里打开 <code>my-tailnet</code> 的菜单，进入 Tailscale 页面，用和电脑相同的账号登录。</li>
+    <li>扫连接页上的“外出”二维码。</li>
+  </ol>
+  <p class="dim">不用写分流规则。不要把 my-tailnet 选成上网用的节点。</p>
+  <h3>连得上但很慢</h3>
+  <p>多半是手机和电脑没能直连，数据在绕道中转。可以试试：手机用自己的流量，不接别人的热点；在家里的路由器和光猫上打开 IPv6。</p>
 </section>
 
 <section>
@@ -117,7 +136,7 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);fon
   <h2>安装前请知道</h2>
   <ul>
     <li>拿到二维码或连接码的人，能看你的会话、替你发消息和批准操作。</li>
-    <li>会话内容只在你的电脑和手机之间传输，没有中转服务器。在家用的是不加密的 HTTP，请只在信得过的网络里用。</li>
+    <li>phone-remote 没有自己的服务器，会话内容从你的电脑直接发给手机。外出时如果组网工具没能直连，会经它的服务器转发，是否加密以该工具的说明为准，Tailscale 全程加密。在家用的是不加密的 HTTP，请只在信得过的网络里用。</li>
     <li>电脑睡眠或关机后，手机上连不上。</li>
     <li>Claude 提问题或请你确认计划时，仍要回电脑处理。</li>
     <li>这是个人项目，与 Anthropic 无关。</li>

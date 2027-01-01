@@ -72,8 +72,11 @@ phone-remote 不绑定任何组网工具，只要手机能访问到电脑的 187
 | 安卓 | Tailscale | 官方安装包：https://pkgs.tailscale.com/stable/#android |
 | iPhone，有非中国大陆区 Apple 账户 | Tailscale | App Store 里的 Tailscale |
 | iPhone，只有中国大陆区账户 | 贝锐蒲公英、节点小宝等 | App Store 里的同一款。两边必须用同一种工具 |
+| 手机要一直开着代理 | Tailscale | 不装 Tailscale，用代理 App 内置的，见下面“手机要一直开代理” |
 
-电脑上装 Tailscale：macOS 运行 `brew install --cask tailscale-app`，没有 Homebrew 就从 https://tailscale.com/download 下载；Windows 运行 `winget install Tailscale.Tailscale`。请用户输入系统密码、允许网络扩展，并登录。
+电脑上装 Tailscale：macOS 运行 `brew install --cask tailscale-app`，没有 Homebrew 就从 https://tailscale.com/download 下载；Windows 运行 `winget install Tailscale.Tailscale`。请用户输入系统密码、允许网络扩展和 VPN 配置，并登录。它只接管设备之间的流量，不改系统代理；提醒用户不要选 Exit Node（出口节点）。点登录没有反应时，退出再打开 Tailscale，或运行 `tailscale login`，把它给出的网址打开给用户。
+
+macOS 上找不到 `tailscale` 命令时，用完整路径 `/Applications/Tailscale.app/Contents/MacOS/Tailscale`。
 
 然后找到组网工具分给这台电脑的地址（Tailscale 用 `tailscale ip -4`，其他工具看它的界面），填进去：
 
@@ -82,6 +85,33 @@ python3 ~/.phone-remote/app/install.py away 100.64.0.5
 ```
 
 连接页会多出一个“外出”二维码。请用户在手机上连好组网工具后扫它，并关掉 Wi-Fi 用流量试一次。
+
+### 手机要一直开代理
+
+手机同一时间只能开一个 VPN，开了 Tailscale，代理就会断开。先问用户手机上用的是哪个代理 App，再让它自己连 Tailscale。Stash、Surge 和 Shadowrocket 都有这个功能，这里只实测过 iPhone 上的 Stash。
+
+Stash 需要 3.6 或更高版本：
+
+1. 把下面的内容存成 `phone-remote.stoverride`，请用户传到手机（Mac 可以用隔空投送），用 Stash 打开并导入。
+
+   ```yaml
+   name: 连回电脑
+   desc: 通过 Tailscale 访问家里的电脑
+   proxies:
+     - name: my-tailnet
+       type: tailscale
+       hostname: my-phone
+   ```
+
+2. 在 Stash 的覆写（Override）页面确认它已启用，然后重新启动 Stash。
+3. 在代理列表里打开 `my-tailnet` 的菜单，进入 Tailscale 页面，点“开始认证”（Start Authentication），用和电脑相同的账号登录。
+4. 扫“外出”二维码。
+
+不用另写分流规则，电脑的地址会自动走 Tailscale，其他流量照旧走代理。不要把 `my-tailnet` 选成上网用的节点。其他代理 App 请查它的官方文档。
+
+### 连得上但很慢
+
+运行 `tailscale status`，手机那一行有 `relay` 表示没能直连，数据在绕道中转。可以依次试：手机用自己的流量，不接别人的热点；在路由器和光猫上打开 IPv6；请宽带运营商把光猫改成桥接。
 
 ## 5. 检查并收尾
 
