@@ -109,7 +109,8 @@ details{padding:0 24px;border:1px solid var(--line);border-radius:12px}
 summary{display:flex;align-items:center;gap:16px;min-height:60px;cursor:pointer;font-weight:700;list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:'+';margin-left:auto;font-size:24px;line-height:1;color:var(--green)}details[open] summary::after{content:'−'}
 
-/* 文档页 */
+/* 文档页；.sr 只给读屏软件看 */
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .head{border-bottom:1px solid var(--hair)}
 .head .in{padding-top:56px;padding-bottom:48px}.head .child{padding-top:40px}
 .head h1{margin:0 0 10px;font-size:clamp(36px,4.4vw,52px);line-height:1.2;font-weight:900;letter-spacing:-.03em}

@@ -413,9 +413,55 @@ class T(unittest.TestCase):
             self.assertIn('attachment', got.headers['Content-Disposition'])
             self.assertEqual(got.headers['Content-Type'], 'application/octet-stream')
 
-    def test_code_connects_a_new_phone(self):
-        self.assertEqual(req('/login', {'code': 'AAAAA-AAAAA'})[0], 403)
-        self.assertEqual(req('/login', {'code': f' {server.CODE.lower().replace("-", " ")} '}), (200, server.PHONE_KEY))
+    def set_account(self, user, password, key='k' * 32, age=0):
+        path = os.path.join(server.HOME, 'setup.key')
+        if key:
+            server.write_private('setup.key', key)
+            os.utime(path, (time.time() - age,) * 2)
+        return req('/setup', {'key': 'k' * 32, 'user': user, 'password': password})
+
+    def forget_account(self):
+        server.misses.by_ip.clear()
+        for name in ('account.json', 'setup.key'):
+            if os.path.exists(os.path.join(server.HOME, name)):
+                os.remove(os.path.join(server.HOME, name))
+
+    def test_account_signs_in_a_new_phone(self):
+        self.addCleanup(self.forget_account)
+        login = lambda user, password: req('/login', {'user': user, 'password': password})
+        self.assertEqual(login('admin', '')[0], 409)
+        old = server.PHONE_KEY
+        self.assertEqual(self.set_account('admin', 'correct horse')[0], 200)
+        self.assertEqual(server.PHONE_KEY, old)                         # 第一次设置，连着的手机不受影响
+        self.assertEqual(login(' Admin ', 'correct horse'), (200, old))
+        self.assertEqual(login('admin', 'wrong')[0], 403)
+        self.assertEqual(login('root', 'correct horse')[0], 403)
+        with open(os.path.join(server.HOME, 'account.json')) as f:
+            self.assertNotIn('correct', f.read())
+        self.assertEqual(self.set_account('leo', 'another one')[0], 200)  # 重设：旧手机全部退出
+        self.assertEqual(req('/sessions', key=old)[0], 403)
+        self.assertEqual(login('leo', 'another one'), (200, server.PHONE_KEY))
+        self.assertNotEqual(server.PHONE_KEY, old)
+        self.assertEqual(req('/sessions', key=server.PHONE_KEY)[0], 200)
+
+    def test_only_this_computer_can_set_the_password(self):
+        self.addCleanup(self.forget_account)
+        self.assertEqual(self.set_account('admin', 'long enough', key=None)[0], 403)
+        self.assertEqual(self.set_account('admin', 'long enough', key='x' * 32)[0], 403)
+        self.assertEqual(self.set_account('admin', 'long enough', age=server.SETUP_SECONDS + 1)[0], 403)
+        self.assertEqual(self.set_account('admin', 'short')[0], 400)
+        self.assertEqual(self.set_account('a b', 'long enough')[0], 400)
+        self.assertEqual(self.set_account('admin', 'long enough')[0], 200)
+        self.assertEqual(self.set_account('admin', 'long enough', key=None)[0], 403)  # 凭证只能用一次
+
+    def test_wrong_passwords_pause_sign_in(self):
+        self.addCleanup(self.forget_account)
+        self.set_account('admin', 'correct horse')
+        for _ in range(server.TRIES):
+            self.assertEqual(req('/login', {'user': 'admin', 'password': 'no'})[0], 403)
+        self.assertEqual(req('/login', {'user': 'admin', 'password': 'correct horse'}), (429, '5'))
+        with mock.patch.object(server, 'PAUSE', 0):
+            self.assertEqual(req('/login', {'user': 'admin', 'password': 'correct horse'})[0], 200)
 
     def test_restart_replaces_history(self):
         write('projects/p/a.jsonl', said('user', 'again'))
@@ -430,28 +476,26 @@ class T(unittest.TestCase):
         mod('a', 'event', {'kind': 'bye'})
         self.assertIsNone(session('a'))
 
-    def test_links_are_private_files(self):
-        with open(os.path.join(server.HOME, 'config.json'), 'w') as f:
-            json.dump({'awayHost': 'mac.example'}, f)
-        server.write_links()
-        path = os.path.join(server.HOME, 'connect.html')
-        with open(path, encoding='utf-8') as f:
-            page = f.read()
-        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-        self.assertEqual(page.count('<svg'), 1)
-        self.assertIn(server.CODE, page)
-        self.assertNotIn('{{', page)
-        self.assertEqual(req('/connect.html')[0], 404)
-
-    def test_asks_for_tailscale_before_there_is_an_address(self):
-        with mock.patch.object(server, 'config', dict), mock.patch.dict(os.environ):
+    def connect_page(self, address=None, user=None):
+        with mock.patch.object(server, 'config', lambda: {'awayHost': address} if address else {}), \
+                mock.patch.object(server, 'account', lambda: {'user': user} if user else {}), mock.patch.dict(os.environ):
             os.environ.pop('PHONE_REMOTE_HOST', None)
             server.write_links()
-        with open(os.path.join(server.HOME, 'connect.html'), encoding='utf-8') as f:
-            page = f.read()
-        self.assertIn('先设置 Tailscale', page)
-        self.assertNotIn('<svg', page)
-        self.assertEqual(os.path.getsize(os.path.join(server.HOME, 'phone-link.txt')), 0)
+        path = os.path.join(server.HOME, 'connect.html')
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        with open(path, encoding='utf-8') as f:
+            return f.read()
+
+    def test_connect_page_says_what_to_do_next(self):
+        self.assertIn('先设置 Tailscale', self.connect_page())
+        self.assertIn('先设置登录密码', self.connect_page('mac.example'))
+        page = self.connect_page('mac.example', '<admin>')
+        self.assertEqual(page.count('<svg'), 1)
+        self.assertIn(f'http://mac.example:{server.PORT}', page)
+        self.assertIn('&lt;admin&gt;', page)
+        self.assertNotIn(server.PHONE_KEY, page)
+        self.assertNotIn('{{', page)
+        self.assertEqual(req('/connect.html')[0], 404)
 
 
 if __name__ == '__main__':

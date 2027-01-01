@@ -8,7 +8,7 @@
 
 ## 安装
 
-把这句话发给电脑上的 Claude Code，它会按 [INSTALL.md](INSTALL.md) 装好，需要你点允许、输密码或扫码时会停下来告诉你：
+把这句话发给电脑上的 Claude Code，它会按 [INSTALL.md](INSTALL.md) 装好，只有系统授权、登录账号和设置密码要你亲自做，到时会停下来告诉你：
 
 ```text
 按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote
@@ -24,15 +24,17 @@ git clone https://github.com/leoxia777/phone-remote.git ~/.phone-remote/app
 python3 ~/.phone-remote/app/install.py
 ```
 
-Windows 把 `python3` 换成 `py`。装完再按下面的[连接手机](#连接手机)扫码，然后退出并重新打开 Claude。
+Windows 把 `python3` 换成 `py`。自己装的话，先装好 Tailscale 并登录，再运行上面的命令。它会打开设置登录密码的页面；设好后再按下面的[连接手机](#连接手机)操作。
 
 | 命令 | 作用 |
 |---|---|
 | `install.py` | 安装或更新 |
 | `install.py status` | 检查服务、会话和 mod |
-| `install.py connect` | 再次打开手机连接页 |
-| `install.py away 地址` | 填上电脑的 Tailscale 地址 |
-| `install.py reset` | 换掉密钥和连接码，所有手机要重新连 |
+| `install.py connect` | 打开连接页，看手机要打开的网址 |
+| `install.py password` | 设置或重设登录密码，重设后所有手机要重新登录 |
+| `install.py reload` | 让安装前就开着的 App 会话也能用手机操作；安装时会自动做，只支持 macOS |
+| `install.py away 地址` | 自动查到的 Tailscale 地址不对时，手动填 |
+| `install.py reset` | 手机丢了：换掉密钥和密码，清空收发过的文件副本 |
 | `install.py uninstall` | 移除 mod 和本地服务 |
 
 只想让某个项目加载 mod：`python3 server/mod.py install --project 目录`，再运行 `python3 server/service.py install`。两种范围不能同时装，发现冲突会停下。注意列表里仍会显示所有会话的历史，只是其他项目不能实时跟进。
@@ -53,6 +55,10 @@ docker compose up -d --build
 
 ```bash
 python3 server/mod.py install
+```
+
+```bash
+python3 install.py password
 ```
 
 连接页在 `~/.phone-remote/connect.html`。容器不能打开桌面 App，所以没开着的会话只能看、不能发消息；也读不到自建分组，因为分组存在 App 的设置文件里，那里可能有别的工具的密钥，没有挂进容器。要换端口，得同时改 `config.json`、`compose.yaml` 和 `Dockerfile` 里的健康检查。
@@ -81,10 +87,9 @@ python3 server/mod.py install
 
 手机和电脑靠 [Tailscale](https://pkgs.tailscale.com/stable/) 连接，在哪里都用同一个地址。
 
-1. 电脑：装上 Tailscale 并登录。
-2. 电脑：查到 `100.` 开头的 Tailscale 地址，运行 `install.py away 地址`，会打开连接页。
-3. 手机：装上 Tailscale，登录和电脑相同的账号。
-4. 手机：用相机扫电脑连接页上的二维码，在浏览器里打开。
+1. 电脑：装上 Tailscale 并登录，设置好登录密码。
+2. 手机：装上 Tailscale，登录和电脑相同的账号。每一步的详细说明见[文档](https://phone-remote.nexthubx.io/guide/#phone)。
+3. 手机：用浏览器打开 `http://电脑的 Tailscale 地址:18787`，输入账号和密码。完整的网址和二维码在电脑的连接页上，用 `install.py connect` 打开。
 
 `tailscale.com` 打不开时不影响使用：下载用 [pkgs.tailscale.com/stable](https://pkgs.tailscale.com/stable/)，管理设备用 [login.tailscale.com/admin](https://login.tailscale.com/admin/machines)，这两个通常能直连。
 
@@ -92,12 +97,13 @@ python3 server/mod.py install
 - iPhone 要一直开代理：不要装 Tailscale App，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
 - 可以选择开启手机直接信任的 HTTPS 证书，做法见 [INSTALL.md](INSTALL.md#想用-https可选)。
 
-换手机或链接失效时，在浏览器打开 `http://电脑的 Tailscale 地址:18787`，输入连接码。连接码在连接页上，请提前记到密码管理器里。
+换手机时，在新手机上做第 2、3 步。忘了密码，在电脑上运行 `install.py password` 重设，不需要旧密码。
 
 ## 安全须知
 
-- 拿到手机链接或连接码的人，能读所有会话、发消息、批准命令。请像密码一样保管。手机丢了就运行 `install.py reset`，所有手机都要重新连接。
-- 本地服务用的是 HTTP，由 Tailscale 负责加密。同一局域网里的设备也能访问到这个端口，要有密钥才能进，但那条路没有加密，所以只用 Tailscale 地址打开。**不要把端口直接暴露到公网。**
+- 登录后能读所有会话、发消息、批准命令，请设一个别处没用过的密码。电脑上只存密码的哈希；连续输错 5 次，要等 5 分钟。手机丢了就运行 `install.py reset`，所有手机都要重新登录。
+- 能操作这台电脑的人都能重设密码，所以电脑本身也要有锁屏密码。
+- 本地服务用的是 HTTP，由 Tailscale 负责加密。同一局域网里的设备也能访问到这个端口，要登录才能进，但那条路没有加密，所以只用 Tailscale 地址打开。**不要把端口直接暴露到公网。**
 - mod 没有沙箱，以你的用户权限运行。
 - 会话里的文件地址带有猜不到的编号，拿到完整地址的人不用登录也能下载，直到副本被删除。
 
@@ -116,9 +122,9 @@ python3 server/mod.py install
 ## 目前的限制
 
 - 电脑睡眠或关机后，手机上连不上
-- 安装前就开着的会话，重启后才能从手机操作
+- 安装前就开着的会话，要重新加载才能从手机操作：macOS 的 App 会话会在空闲时自动重新加载，Windows 要退出再打开 App，终端要退出后用 `claude --resume` 打开
 - Claude 提问或请你确认计划时，要回电脑处理
-- 所有手机共用一个密钥，看到的会话都一样
+- 只有一个账号，所有手机看到的会话都一样
 - 会话列表、分组和历史读的是 Claude 的本地文件，格式没有公开约定，Claude 更新后可能要跟着改
 - Windows 和 Linux 没有在真机上测试过
 

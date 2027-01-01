@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_service.py"""
-import contextlib, io, os, plistlib, sys, tempfile, unittest
+import contextlib, io, json, os, plistlib, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -40,32 +40,80 @@ class T(unittest.TestCase):
             service.uninstall()
             self.assertFalse(os.path.exists(service.STAMP))
 
-    def test_docker_gives_the_address_by_environment(self):
-        with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': tempfile.mkdtemp()}):
-            import server
-            path = os.path.join(server.HOME, 'phone-link.txt')
-            for host in ('10.0.0.1', '10.0.0.2'):
-                with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': host}), mock.patch.object(server, 'config', dict):
-                    server.write_links()
-                with open(path) as f:
-                    self.assertTrue(f.read().startswith(f'http://{host}:'))
-
-    def test_address_can_be_https(self):
+    def test_addresses(self):
         home = tempfile.mkdtemp()
         with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': home}):
             import server
         import install
-        with mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), show_page=lambda: None), \
-                mock.patch.object(install.service, 'install'), mock.patch.object(server, 'HOME', home):
-            for given, want in (('https://my-mac.example.ts.net/', 'https://my-mac.example.ts.net/#'),
-                                ('https://a.example:8443', 'https://a.example:8443/#'), ('100.64.0.5', f'http://100.64.0.5:{server.PORT}/#')):
+        there = mock.patch.multiple(install.service, HOME=home, install=lambda: None)
+        with there, mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), show_page=lambda: None), \
+                mock.patch.object(server, 'HOME', home), mock.patch.object(server, 'account', lambda: {'user': 'admin'}):
+            for given, want in (('https://my-mac.example.ts.net/', 'https://my-mac.example.ts.net<'),
+                                ('https://a.example:8443', 'https://a.example:8443<'), ('100.64.0.5', f'http://100.64.0.5:{server.PORT}<')):
                 install.away(given)
-                server.write_links()
-                with open(os.path.join(home, 'phone-link.txt')) as f:
-                    self.assertEqual(f.read(), want + server.PHONE_KEY + '\n')
+                self.assertIn(f'>{want}', server.card())
+            install.away('off')
+            with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': '100.64.0.6'}):  # Docker 用环境变量
+                self.assertIn('http://100.64.0.6:', server.card())
             for bad in ('http://100.64.0.5', 'https://a.example/path', 'https://a b', 'javascript:alert(1)', 'https://a.example/"><b>'):
                 with self.assertRaises(SystemExit):
                     install.away(bad)
+
+    def test_install_finds_the_address_and_asks_for_a_password_once(self):
+        import install
+        home, asked = tempfile.mkdtemp(), []
+        account = os.path.join(home, 'account.json')
+        with mock.patch.multiple(install.service, HOME=home, install=lambda: None), mock.patch.object(install.mod, 'install', return_value=False), \
+                mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), ACCOUNT=account, tailscale_ip=lambda: '100.64.0.5',
+                                    set_password=lambda: asked.append(1)), contextlib.redirect_stdout(io.StringIO()):
+            install.install()
+            self.assertEqual(install.config(), {'awayHost': '100.64.0.5'})
+            with open(os.path.join(home, 'where')) as f:
+                self.assertTrue(os.path.exists(os.path.join(f.read().strip(), 'install.py')))
+            open(account, 'w').close()
+            with mock.patch.object(install, 'tailscale_ip', side_effect=AssertionError):  # 填过就不再查
+                install.install()
+        self.assertEqual(asked, [1])
+
+    @unittest.skipUnless(sys.platform == 'darwin', '只在 macOS 上自动重启会话')
+    def test_reload_ends_only_idle_app_sessions(self):
+        import reload
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, 'sessions'))
+        children = {}
+
+        def session(name, **row):
+            child = children[name] = subprocess.Popen(['sleep', '60'])
+            self.addCleanup(lambda: (child.kill(), child.wait()))
+            row = {'pid': child.pid, 'sessionId': name, 'kind': 'interactive', 'entrypoint': 'claude-desktop', 'status': 'idle',
+                   'statusUpdatedAt': 0, 'procStart': reload.processes()[child.pid][1], **row}
+            with open(os.path.join(root, 'sessions', f'{child.pid}.json'), 'w') as f:
+                json.dump(row, f)
+
+        with mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': root}), \
+                mock.patch.object(reload.service, 'sessions', lambda: [{'id': 'ready', 'online': True}]):
+            for name in ('idle', 'ready', 'shell'):
+                session(name)
+            session('busy', status='busy')
+            session('just', statusUpdatedAt=time.time() * 1000)
+            session('cli', entrypoint='cli')
+            session('reused', procStart='Fri Jan  1 00:00:00 2021')
+            pid = {name: child.pid for name, child in children.items()}
+            todo = reload.missing('app')
+            self.assertEqual(set(todo), {pid[n] for n in ('idle', 'shell', 'busy', 'just')})
+            self.assertEqual(set(reload.missing('cli')), {pid['cli']})
+            now = reload.processes()
+            now[1 << 30] = (pid['shell'], 'Fri Jan 1 00:00:00 2100', 'npm run dev')  # 后台还在跑命令
+            now[2 << 30] = (pid['idle'], 'Fri Jan 1 00:00:00 2100', f'/bin/sh -c {reload.WATCHER}')
+            with mock.patch.object(reload, 'processes', lambda: now):
+                left = reload.step(todo)
+            self.assertEqual(set(left), {pid[n] for n in ('shell', 'busy', 'just')})
+            self.assertEqual(children['idle'].wait(5), -15)
+            session('busy')  # 忙完了
+            left = reload.step({**left, children['busy'].pid: reload.running()[children['busy'].pid]['procStart']})
+            self.assertEqual(children['busy'].wait(5), -15)
+            self.assertEqual(children['shell'].wait(5), -15)
+            self.assertTrue(all(children[n].poll() is None for n in ('just', 'cli', 'ready', 'reused')))
 
 
 if __name__ == '__main__':

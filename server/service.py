@@ -91,6 +91,15 @@ def is_up():
         return False
 
 
+def sessions():
+    """手机上能看到的会话。"""
+    with open(os.path.join(HOME, 'phone.key')) as f:
+        key = f.read().strip()
+    ask = urllib.request.Request(f'http://127.0.0.1:{port()}/sessions', headers={'X-Key': key})
+    with urllib.request.urlopen(ask, timeout=5) as got:
+        return json.load(got)
+
+
 def runner():
     run = {'darwin': mac, 'win32': windows}.get(sys.platform)
     if not run:

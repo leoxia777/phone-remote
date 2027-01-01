@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """手机网页和各会话里的 mod 之间的本地服务。只转发，不替用户做任何批准决定。"""
-import glob, gzip, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse
+import glob, gzip, hashlib, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import library, models, qr
@@ -46,21 +46,46 @@ def key(name, make=lambda: secrets.token_urlsafe(24)):
         return f.read().strip()
 
 
-def new_code():
-    # 去掉容易看错的 0 O 1 I L
-    text = ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(10))
-    return f'{text[:5]}-{text[5:]}'
+def scramble(password, salt):
+    return hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), 600_000).hex()
 
 
-def plain(code):
-    return re.sub(r'[^A-Z0-9]', '', str(code).upper())
+def account():
+    """手机登录用的账号，只存密码的哈希。还没设置过就是空的。"""
+    path = os.path.join(HOME, 'account.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
 
 
 PORT = int(config().get('port', 18787))
 MOD_KEY = key('mod.key')
 PHONE_KEY = key('phone.key')
-CODE = key('code', new_code)  # 换手机或链接失效时，在页面上输入它就能连上
 login_lock = threading.Lock()
+TRIES, PAUSE = 5, 300         # 同一台设备连续输错几次，就停几秒不让再试
+SETUP_SECONDS = 1800          # 设置密码的页面多久没用就失效
+
+
+class Misses:
+    """记着每台设备连续输错了几次。"""
+    def __init__(self):
+        self.by_ip = {}
+
+    def wait(self, ip):
+        count, at = self.by_ip.get(ip, (0, 0))
+        return max(0, at + PAUSE - time.time()) if count and count % TRIES == 0 else 0
+
+    def add(self, ip):
+        if len(self.by_ip) > 1000:
+            self.by_ip = {k: v for k, v in self.by_ip.items() if v[1] > time.time() - PAUSE}
+        self.by_ip[ip] = (self.by_ip.get(ip, (0, 0))[0] + 1, time.time())
+
+    def clear(self, ip):
+        self.by_ip.pop(ip, None)
+
+
+misses = Misses()
 
 
 def safe_name(name):
@@ -369,6 +394,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/':
             with open(os.path.join(HERE, 'index.html'), 'rb') as f:
                 return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
+        if path == '/setup':
+            with open(os.path.join(HERE, 'setup.html'), 'rb') as f:
+                return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
         if path.startswith('/file/'):
             return self.send_file(path.split('/')[2:])
         if path == '/mod/next':
@@ -388,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path, _, query = self.path.partition('?')
         is_mod = path.startswith('/mod/')
-        if path != '/login' and not self.has(MOD_KEY if is_mod else PHONE_KEY):
+        if path not in ('/login', '/setup') and not self.has(MOD_KEY if is_mod else PHONE_KEY):
             return self.reply(403)
         if path in ('/upload', '/mod/file'):
             return self.receive(dict(urllib.parse.parse_qsl(query)), is_mod)
@@ -398,14 +426,50 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400)
         if path == '/login':
             return self.login(data)
+        if path == '/setup':
+            return self.set_account(data)
         self.from_mod(path, data) if is_mod else self.from_phone(path, data)
 
     def login(self, data):
-        with login_lock:  # 一次只验一个，错了停一秒，猜不动
-            if hmac.compare_digest(plain(data.get('code', '')).encode(), plain(CODE).encode()):
+        ip, user, password = self.client_address[0], str(data.get('user', '')), str(data.get('password', ''))
+        with login_lock:  # 一次只验一个
+            wait, saved = misses.wait(ip), account()
+            if wait:
+                return self.reply(429, str(int(wait / 60) + 1))
+            if not saved:
+                return self.reply(409)
+            is_user = hmac.compare_digest(user.strip().lower().encode(), saved['user'].lower().encode())
+            if hmac.compare_digest(scramble(password[:200], saved['salt']), saved['hash']) and is_user:
+                misses.clear(ip)
                 return self.reply(200, PHONE_KEY)
-            time.sleep(1)
+            misses.add(ip)
         self.reply(403)
+
+    def set_account(self, data):
+        """设置或重设登录账号。凭证由 install.py 写进用户目录，用一次就作废，所以只有能操作这台电脑的人能设。"""
+        global PHONE_KEY
+        path = os.path.join(HOME, 'setup.key')
+        user, password = str(data.get('user', '')).strip(), str(data.get('password', ''))
+        with login_lock:
+            try:
+                with open(path) as f:
+                    want = f.read().strip()
+                is_fresh = time.time() - os.path.getmtime(path) < SETUP_SECONDS
+            except FileNotFoundError:
+                want, is_fresh = '', False
+            if not (want and is_fresh and hmac.compare_digest(str(data.get('key', '')).encode(), want.encode())):
+                return self.reply(403)
+            if not re.fullmatch(r'\S{1,32}', user) or not 8 <= len(password) <= 200:
+                return self.reply(400)
+            if account():  # 改密码：旧手机全部退出
+                write_private('phone.key', secrets.token_urlsafe(24))
+                PHONE_KEY = key('phone.key')
+            salt = secrets.token_hex(16)
+            write_private('account.json', json.dumps({'user': user, 'salt': salt, 'hash': scramble(password, salt)}))
+            os.remove(path)
+            misses.by_ip.clear()
+            write_links()
+            self.reply(200, card())
 
     def receive(self, q, is_mod):
         """收文件。手机一次传完；mod 每次只能读几 MB，带着上次返回的 id 接着传。"""
@@ -616,28 +680,30 @@ def write_private(name, text):
         f.write(text)
 
 
-NO_ADDRESS = """<section><h2>先设置 Tailscale</h2><ol>
-<li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>
-<li>对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”，或者自己运行 <code>install.py away 地址</code>。</li>
-<li>再打开这一页，这里就会有二维码。</li></ol></section>"""
-
-
 def page_url(place):
     """可以只填 Tailscale 地址，也可以填 tailscale serve 给的 https 网址，它会转发到本机端口。"""
     return place.rstrip('/') if place.startswith('https://') else f'http://{place}:{PORT}'
 
 
+def card():
+    """手机要打开的网址和登录账号；还差什么就提示先做什么。"""
+    place, user = config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST'), account().get('user')
+    if not place:
+        return ('<section><h2>先设置 Tailscale</h2><ol><li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>'
+                '<li>对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”，或者自己再运行一次 <code>install.py</code>。</li></ol></section>')
+    if not user:
+        return ('<section><h2>先设置登录密码</h2><p>对 Claude 说“设置 phone-remote 密码”，'
+                '或者自己运行 <code>install.py password</code>。</p></section>')
+    url = html.escape(page_url(place))
+    return (f'<section><h2>手机打开这个网址</h2><p class="url">{url}</p>{qr.svg(page_url(place))}'
+            f'<p>不想手动输入，就用手机相机扫这个二维码。它只是网址，打开后仍要登录。</p>'
+            f'<h2>登录账号</h2><p class="url">{html.escape(user)}</p><p>密码是你自己设置的那个。</p></section>')
+
+
 def write_links():
-    """手机链接和连接页都只写进用户目录里的文件，不从网络上提供。"""
-    place = config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST')
-    link, card = '', NO_ADDRESS
-    if place:
-        url = page_url(place)
-        link = f'{url}/#{PHONE_KEY}'
-        card = f'<section>{qr.svg(link)}<p>{html.escape(url)}</p></section>'
-    write_private('phone-link.txt', link and link + '\n')
+    """连接页写进用户目录里的文件，不从网络上提供。"""
     with open(os.path.join(HERE, 'connect.html'), encoding='utf-8') as f:
-        write_private('connect.html', f.read().replace('{{card}}', card).replace('{{code}}', CODE))
+        write_private('connect.html', f.read().replace('{{card}}', card()))
 
 
 def forget_old_files():
@@ -668,7 +734,6 @@ if __name__ == '__main__':
     hub.library.scan()
     every(5, rescan)
     every(3600, forget_old_files)
-    # 链接里有密钥，只写进文件，不打到日志里
     print(f"phone-remote 已启动，端口 {PORT}。手机连接页在 {os.path.join(HOME, 'connect.html')}", flush=True)
     server = ThreadingHTTPServer(('0.0.0.0', PORT), Handler)
     server.daemon_threads = True

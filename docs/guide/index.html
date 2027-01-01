@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>文档 - phone-remote</title>
-<meta name="description" content="安装 Tailscale 和 phone-remote、连接手机、远程控制、安全和常见排错。">
+<meta name="description" content="让 Claude 安装 phone-remote、手机连接 Tailscale 并登录、远程控制、安全和常见排错。">
 <link rel="canonical" href="https://phone-remote.nexthubx.io/guide/">
 <link rel="stylesheet" href="/site.css">
 <!-- 字体在后台加载，连不上时用系统字体，不耽误打开页面 -->
@@ -19,139 +19,175 @@
 <a class="cta" href="/guide/">快速开始</a>
 </div>
 </header>
-<div class="head"><div class="in">
-<h1>文档</h1>
-<p>先在电脑上装好，再用手机连接。</p></div></div>
 <div class="in doc">
 <nav class="toc" aria-label="目录">
 <div><a href="#quick-start"><b>快速开始</b></a></div>
-<div><a href="#computer"><b>电脑端</b></a><a href="#computer-tailscale">1. 安装 Tailscale</a><a href="#install">2. 安装 phone-remote</a><a href="#restart">3. 重新打开 Claude</a></div>
-<div><a href="#phone"><b>手机端</b></a><a href="#phone-tailscale">4. 连上 Tailscale</a><a href="#scan">5. 扫码打开</a><a href="#code">6. 保存连接码</a></div>
+<div><a href="#computer"><b>电脑端</b></a><a href="#install">1. 让 Claude 安装</a><a href="#you">2. 你要亲自做的事</a><a href="#self">自己安装</a></div>
+<div><a href="#phone"><b>手机端</b></a><a href="#phone-tailscale">3. 连上 Tailscale</a><a href="#login">4. 打开网址并登录</a></div>
 <div><a href="#use"><b>日常使用</b></a><a href="#manage">更换和维护</a><a href="#security">安全</a><a href="#troubleshoot">常见排错</a><a href="#commands">命令</a></div>
 </nav>
 <main>
+<h1 class="sr">文档</h1>
 <section id="quick-start">
 <h2>快速开始</h2>
-<p class="grey">一共六步，先做电脑端，再做手机端。大部分由 Claude 带着你做，它已经做好的步骤可以跳过。</p>
+<p class="grey">一共四步，先做电脑端，再做手机端。</p>
 <div class="sides">
 <div class="card">
 <h3>电脑端</h3>
 <ol>
-<li><a href="#computer-tailscale">安装 Tailscale</a>，登录账号</li>
-<li>让 Claude <a href="#install">安装 phone-remote</a></li>
-<li><a href="#restart">重新打开 Claude</a></li>
+<li>把下面这句话发给 Claude，<a href="#install">让它安装</a></li>
+<li>它停下来时，<a href="#you">授权、登录、设置密码</a></li>
 </ol></div>
 <div class="card">
 <h3>手机端</h3>
-<ol start="4">
+<ol start="3">
 <li><a href="#phone-tailscale">连上 Tailscale</a>，登录和电脑相同的账号</li>
-<li>扫电脑上的二维码，<a href="#scan">打开手机页面</a></li>
-<li><a href="#code">保存连接码</a>，换手机时用</li>
+<li>打开电脑的网址，<a href="#login">输入账号和密码</a></li>
 </ol></div></div>
-<p>第 2 步，把这句话发给电脑上的 Claude Code：</p>
+<p>第 1 步要发的话：</p>
 <pre>按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</pre>
 </section>
 
 <section id="computer">
 <h2>电脑端</h2>
-<p class="grey">这三步都在电脑上做。电脑要能运行 Claude Code，桌面 App 或终端都可以。</p>
-<div class="stage" id="computer-tailscale">
-<h3>1. 安装 Tailscale</h3>
-<p>Tailscale 把电脑和手机连成一个加密的私有网络，手机靠它找到这台电脑。已经装过并登录的，直接做第 2 步。不想自己装，也可以先做第 2 步，Claude 会帮你装，你只需要点允许和登录。</p>
+<p class="grey">这两步都在电脑上做。电脑要能运行 Claude Code，桌面 App 或终端都可以。</p>
+<div class="stage" id="install">
+<h3>1. 让 Claude 安装</h3>
+<p>在电脑上打开 Claude Code，新建一个会话，发送这句话：</p>
 <div class="stack">
 <div class="card">
-<h4>下载并登录</h4>
+<pre>按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</pre>
+<p>Claude 请求运行命令时，看过再同意。它会依次做好这些事，已经装过的会跳过：</p>
+<ul>
+<li>安装 Tailscale。它把电脑和手机连成一个加密的私有网络。</li>
+<li>安装 phone-remote，并填好这台电脑的 Tailscale 地址。</li>
+<li>重新加载之前开着的会话，让它们也能用手机操作。会等会话空闲再做，不用退出 App，也不会中断任务。</li>
+</ul></div></div></div>
+
+<div class="stage" id="you">
+<h3>2. 你要亲自做的事</h3>
+<p>授权、登录和密码不能由 Claude 代做。轮到你时，它会停下来告诉你。</p>
+<div class="stack">
+<div class="card" id="authorize">
+<h4>允许安装和联网</h4>
+<p>macOS：</p>
 <ol>
-<li>下载安装包：<a href="https://pkgs.tailscale.com/stable/#macos">macOS</a>（选 .pkg 文件）、<a href="https://pkgs.tailscale.com/stable/#windows">Windows</a>（选 .exe 文件）。Linux 按<a href="https://pkgs.tailscale.com/stable/#linux">你的发行版</a>运行页面上的命令。</li>
-<li>安装后打开。电脑询问是否允许网络扩展和 VPN 配置时，选择允许。</li>
-<li>登录 Tailscale，没有账号就注册一个。记住用的是哪个账号，手机上要登录同一个。</li>
+<li>弹出密码框时，输入这台电脑的开机密码。</li>
+<li>打开“系统设置 → 通用 → 登录项与扩展 → 网络扩展”，打开 Tailscale。macOS 14 或更早的版本，在“系统设置 → 隐私与安全性”里点“允许”。</li>
+<li>询问是否添加 VPN 配置时，点“允许”。</li>
+<li>弹出防火墙提示时，点“允许”。</li>
+</ol>
+<p>Windows：</p>
+<ol>
+<li>询问是否允许更改设备时，点“是”。</li>
+<li>弹出防火墙提示时，只勾选“专用网络”，再点允许。</li>
+</ol></div>
+<div class="card" id="computer-tailscale">
+<h4>登录 Tailscale</h4>
+<ol>
+<li>在 Tailscale 里点登录，电脑会打开一个网页。</li>
+<li>在网页里登录，没有账号就注册一个。</li>
+<li>记住用的是哪个账号，手机上要登录同一个。</li>
 </ol>
 <p>不要打开 Exit Node（出口节点），它会让电脑的所有上网流量绕道。</p></div>
-<div class="card" id="blocked">
-<h4>tailscale.com 打不开时</h4>
-<p>有些网络直连不到 Tailscale 的官网，但下载和管理用的是另外两个网址，通常能直接打开，不需要代理：</p>
+<div class="card" id="password">
+<h4>设置手机登录密码</h4>
+<ol>
+<li>电脑的浏览器会打开一个设置页。账号默认是 <code>admin</code>，可以改。</li>
+<li>输入两遍密码，至少 8 位，点“保存”。密码只在这个页面里输入，不要发给 Claude。</li>
+<li>保存后，页面会显示手机要打开的网址。手机端第 4 步要用，先别关。</li>
+</ol></div>
+<div class="card" id="reload">
+<h4>重新打开会话：只有 Windows 和终端要做</h4>
+<p>安装前就开着的会话，重新打开后才能用手机操作。macOS 的 Claude App 会自动处理，不用管。</p>
 <ul>
-<li>下载：<a href="https://pkgs.tailscale.com/stable/">pkgs.tailscale.com/stable</a>，有 macOS、Windows、Linux 和安卓的安装包。</li>
-<li>管理：<a href="https://login.tailscale.com/admin/machines">login.tailscale.com/admin</a>，可以查看和移除设备。</li>
-</ul>
-<p>电脑开着代理却只有官网打不开，多半是代理规则让 <code>tailscale.com</code> 直连。想看官网，就在规则最前面让 <code>tailscale.com</code> 和 <code>www.tailscale.com</code> 这两个域名走代理。其他 Tailscale 域名保持直连，否则手机连电脑可能变慢。</p></div></div></div>
+<li>Windows：等任务都停下，完全退出 Claude App 再打开。只关窗口不算退出。</li>
+<li>终端：退出会话，再用 <code>claude --resume</code> 打开。</li>
+</ul></div></div></div>
 
-<div class="stage" id="install">
-<h3>2. 安装 phone-remote</h3>
-<p>推荐让 Claude 装。它会检查环境、安装，并填好这台电脑的 Tailscale 地址。</p>
+<div class="stage" id="self">
+<h3>自己安装</h3>
+<p>已经让 Claude 装好的，跳过这一节，直接做手机端。</p>
 <div class="stack">
-<div class="card">
-<h4>让 Claude 安装</h4>
-<p>在电脑上打开 Claude Code，新建一个会话，发送这句话：</p>
-<pre>按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</pre>
-<p>Claude 请求运行命令时，看过再同意。电脑弹出防火墙提示时，macOS 点“允许”，Windows 只勾选“专用网络”。</p>
-<p>装好后，电脑的浏览器会打开<b>连接页</b>，上面有二维码和连接码，手机端要用，先别关。</p></div>
-<details><summary>自己安装：macOS</summary><div>
+<details><summary>macOS</summary><div>
 <p>需要 Python 3.9、Git 和 Claude Code 2.1.358，或更高版本。缺少 Python 或 Git 时，先运行 <code>xcode-select --install</code>。</p>
 <ol>
+<li><a href="https://pkgs.tailscale.com/stable/#macos">下载 Tailscale</a>（选 .pkg 文件），安装后打开，<a href="#authorize">允许</a>并<a href="#computer-tailscale">登录</a>。</li>
 <li>打开终端，依次运行：<pre>git clone https://github.com/leoxia777/phone-remote.git ~/.phone-remote/app
 python3 ~/.phone-remote/app/install.py</pre></li>
-<li>点菜单栏里的 Tailscale 图标，找到这台电脑的地址，以 <code>100.</code> 开头。</li>
-<li>把下面的 <code>100.64.0.5</code> 换成你的地址再运行，浏览器会打开连接页：<pre>python3 ~/.phone-remote/app/install.py away 100.64.0.5</pre></li>
+<li>在打开的页面里<a href="#password">设置密码</a>。</li>
 </ol></div></details>
-<details><summary>自己安装：Windows</summary><div>
+<details><summary>Windows</summary><div>
 <p>需要 Python 3.9、Git 和 Claude Code 2.1.358，或更高版本。缺少时先运行 <code>winget install Python.Python.3.13</code> 或 <code>winget install Git.Git</code>。</p>
 <ol>
+<li><a href="https://pkgs.tailscale.com/stable/#windows">下载 Tailscale</a>（选 .exe 文件），安装后打开并<a href="#computer-tailscale">登录</a>。</li>
 <li>打开 PowerShell，依次运行：<pre>git clone https://github.com/leoxia777/phone-remote.git "$HOME\.phone-remote\app"
 py "$HOME\.phone-remote\app\install.py"</pre></li>
-<li>点任务栏里的 Tailscale 图标，找到这台电脑的地址，以 <code>100.</code> 开头。</li>
-<li>把下面的 <code>100.64.0.5</code> 换成你的地址再运行，浏览器会打开连接页：<pre>py "$HOME\.phone-remote\app\install.py" away 100.64.0.5</pre></li>
+<li>在打开的页面里<a href="#password">设置密码</a>。</li>
+<li>完全退出 Claude App 再打开。</li>
 </ol></div></details>
-<details><summary>自己安装：Linux</summary><div>
+<details><summary>Linux</summary><div>
 <p>Linux 用 Docker 运行本地服务，需要先装好 Docker、Python 3.9、Git 和 Claude Code 2.1.358，或更高版本。</p>
 <ol>
+<li>按<a href="https://pkgs.tailscale.com/stable/#linux">你的发行版</a>安装 Tailscale，运行 <code>sudo tailscale up</code> 并登录。</li>
 <li>下载代码，并复制一份配置文件：<pre>git clone https://github.com/leoxia777/phone-remote.git ~/.phone-remote/app
 cd ~/.phone-remote/app
 cp .env.example .env</pre></li>
 <li>运行 <code>tailscale ip -4</code> 查到这台电脑的地址，填到 <code>.env</code> 里的 <code>PHONE_REMOTE_HOST=</code> 后面。</li>
-<li>启动服务，并装上 Claude 插件：<pre>docker compose up -d --build
-python3 server/mod.py install</pre></li>
-<li>用浏览器打开连接页，文件在 <code>~/.phone-remote/connect.html</code>。</li>
+<li>启动服务，装上 Claude 插件，并设置密码：<pre>docker compose up -d --build
+python3 server/mod.py install
+python3 install.py password</pre></li>
+<li>退出终端里的会话，再用 <code>claude --resume</code> 打开。</li>
 </ol></div></details></div></div>
-
-<div class="stage" id="restart">
-<h3>3. 重新打开 Claude</h3>
-<p>等 Claude 说全部装好，并且手头的任务都停下后再做。安装前就开着的会话，重新打开后手机才能操作。</p>
-<div class="stack">
-<div class="card">
-<ul>
-<li>桌面 App：完全退出，再重新打开。只关窗口不算退出。</li>
-<li>终端：退出会话，再用 <code>claude --resume</code> 打开。</li>
-</ul></div></div></div>
 </section>
 
 <section id="phone">
 <h2>手机端</h2>
-<p class="grey">这三步都在手机上做。开始前，电脑要开着，并且已经登录 Tailscale。</p>
+<p class="grey">这两步都在手机上做。开始前，电脑要开着，并且已经登录 Tailscale。</p>
 <div class="stage" id="phone-tailscale">
-<h3>4. 连上 Tailscale</h3>
-<p>下面四种情况，只做符合你的那一种。iPhone 上一直开着代理的，不管 Apple 账户是哪个地区，都选第四种。</p>
+<h3>3. 连上 Tailscale</h3>
+<p>选择符合你的那一种，只做那一种。</p>
 <div class="stack">
-<div class="card">
+<div class="scroll">
+<table class="tb"><thead>
+<tr><th scope="col" style="width: 58%">你的手机</th><th scope="col" style="width: 42%">做法</th></tr></thead>
+<tbody>
+<tr><th scope="row">安卓</th><td><a href="#android">安卓手机</a></td></tr>
+<tr><th scope="row">iPhone，不需要一直开代理</th><td><a href="#iphone">iPhone</a></td></tr>
+<tr><th scope="row">iPhone，要一直开着代理</th><td><a href="#proxy">用代理 App 连接</a></td></tr></tbody></table></div>
+<div class="card" id="android">
 <h4>安卓手机</h4>
-<p>在手机上下载 <a href="https://pkgs.tailscale.com/stable/#android">Tailscale 安装包</a>（.apk 文件），安装后打开，登录和电脑相同的 Tailscale 账号。</p>
-<p>安卓同一时间只能开一个 VPN。连接电脑时，要先关掉代理 App。</p></div>
-<div class="card">
-<h4>iPhone，Apple 账户不是中国大陆区</h4>
-<p>在 App Store 搜索 Tailscale 并下载，打开后登录和电脑相同的 Tailscale 账号。</p></div>
-<div class="card">
-<h4>iPhone，Apple 账户是中国大陆区</h4>
+<ol>
+<li>用手机浏览器打开 <a href="https://pkgs.tailscale.com/stable/#android">Tailscale 下载页</a>，下载 .apk 文件。</li>
+<li>点开下载好的文件并安装。手机询问是否允许安装未知来源的应用时，选择允许。</li>
+<li>打开 Tailscale，点 <b>Get Started</b>。</li>
+<li>点 <b>Connect</b>，手机询问是否允许建立 VPN 连接时，点允许。</li>
+<li>点 <b>Log in</b>，在打开的网页里登录和电脑<b>相同</b>的账号。</li>
+<li>看到 <b>Connected</b>，并且列表里有你的电脑，就是连上了。</li>
+</ol>
+<p>安卓同一时间只能开一个 VPN。用手机连接电脑时，要先关掉代理 App。</p></div>
+<div class="card" id="iphone">
+<h4>iPhone</h4>
+<ol>
+<li>在 App Store 搜索 <b>Tailscale</b> 并下载。搜不到的，看下面的<a href="#region">切换 Apple 账户</a>。需要 iOS 16 或更高版本。</li>
+<li>打开 Tailscale，点 <b>Get Started</b>。</li>
+<li>询问是否添加 VPN 配置时，点“允许”，再输入锁屏密码。询问是否发送通知时，也点“允许”，登录快过期时它会提醒你。</li>
+<li>点 <b>Log in</b>，在打开的网页里登录和电脑<b>相同</b>的账号。</li>
+<li>看到 <b>Connected</b>，并且列表里有你的电脑，就是连上了。</li>
+</ol></div>
+<div class="card" id="region">
+<h4>iPhone 搜不到 Tailscale：切换 Apple 账户</h4>
 <p>中国大陆区的 App Store 里没有 Tailscale。你需要有一个其他国家或地区的 Apple 账户，临时换过去下载：</p>
 <ol>
 <li>打开“设置”，点最上面的姓名，进入“媒体与购买项目”，点“退出登录”。</li>
 <li>再点“媒体与购买项目”，登录其他国家或地区的 Apple 账户。</li>
 <li>在 App Store 下载 Tailscale。</li>
 <li>用同样的方法退出，换回中国大陆区账户。</li>
-<li>打开 Tailscale，登录和电脑相同的 Tailscale 账号。</li>
+<li>回到上面 <a href="#iphone">iPhone</a> 的第 2 步，继续设置。</li>
 </ol>
 <p>只切换“媒体与购买项目”，不要退出 iCloud。换回来后 Tailscale 可以继续用，以后更新它时，要再换到下载时用的账户。</p></div>
 <div class="card" id="proxy">
-<h4>iPhone，一直开着代理</h4>
+<h4>iPhone，要一直开着代理</h4>
 <p>iPhone 同一时间只能开一个 VPN，打开 Tailscale App，代理就会断开。所以<b>不要装 Tailscale App</b>，改用代理 App 里内置的 Tailscale，两样就能同时用。选择你的代理 App：</p>
 <div class="scroll">
 <table class="tb"><thead>
@@ -161,21 +197,18 @@ python3 server/mod.py install</pre></li>
 <tr><th scope="row">Surge</th><td>iOS 版 5.21 或更高</td><td><a href="/guide/proxy/#surge">查看步骤</a></td></tr>
 <tr><th scope="row">Shadowrocket</th><td>2.2.89 或更高</td><td><a href="/guide/proxy/#shadowrocket">查看步骤</a></td></tr></tbody></table></div></div></div></div>
 
-<div class="stage" id="scan">
-<h3>5. 扫码打开</h3>
-<p>二维码在电脑的连接页上。连接页已经关掉的，在电脑上对 Claude 说“打开 phone-remote 连接页”。</p>
+<div class="stage" id="login">
+<h3>4. 打开网址并登录</h3>
+<p>网址在电脑的设置页上。页面已经关掉的，在电脑上对 Claude 说“打开 phone-remote 连接页”。</p>
 <div class="stack">
 <div class="card">
 <ol>
 <li>确认手机已经连上 Tailscale。用代理 App 的，确认代理 App 开着。</li>
-<li>用手机相机扫二维码，点弹出的链接，在浏览器里打开。</li>
-<li>在浏览器的分享或菜单里点“添加到主屏幕”，以后从主屏幕打开。</li>
+<li>用手机浏览器打开电脑上显示的网址，形如 <code>http://100.64.0.5:18787</code>。不想手动输入，就用相机扫网址下面的二维码。</li>
+<li>输入你设置的账号和密码，点“登录”。浏览器询问是否保存密码时，选择保存。</li>
+<li>在浏览器的分享或菜单里点“添加到主屏幕”，以后从主屏幕打开，不用再登录。</li>
 <li>关掉手机的 Wi-Fi，用流量再打开一次，确认在外面也能用。</li>
 </ol></div></div></div>
-
-<div class="stage" id="code">
-<h3>6. 保存连接码</h3>
-<p>连接码也在电脑的连接页上，就在二维码下面。换手机或链接失效时，要靠它重新连接。现在就把它存进密码管理器，人在外面时看不到连接页。</p></div>
 </section>
 
 <section id="use">
@@ -214,19 +247,26 @@ python3 server/mod.py install</pre></li>
 <h3>换一部手机</h3>
 <ol>
 <li>在新手机上<a href="#phone-tailscale">连上 Tailscale</a>。</li>
-<li>人在电脑旁边，就重新扫连接页上的二维码。</li>
-<li>不在电脑旁边，就用新手机的浏览器打开电脑的地址，例如 <code>http://100.64.0.5:18787</code>，再输入连接码。</li>
+<li>用浏览器打开和旧手机一样的网址，<a href="#login">输入账号和密码</a>。</li>
 </ol></div>
+<div class="card" id="forgot">
+<h3>忘了密码，或想换密码</h3>
+<ol>
+<li>在电脑上对 Claude 说“重设 phone-remote 密码”，电脑的浏览器会打开设置页。</li>
+<li>输入新密码并保存，不需要旧密码。</li>
+<li>所有手机都会退出，用新密码重新登录。</li>
+</ol>
+<p>重设只能在电脑上做。出远门前，先把密码存进密码管理器。没有重设之前，已经登录的手机可以继续用。</p></div>
 <div class="card">
 <h3>更新</h3>
-<p>在电脑上，把安装时那句话再发给 Claude 一次。已经连接的手机不用重新扫码。</p></div>
+<p>在电脑上，把安装时那句话再发给 Claude 一次。已经登录的手机不用重新登录。</p></div>
 <div class="card">
 <h3>卸载</h3>
-<p>在电脑上运行卸载<a href="#commands">命令</a>，会移除本地服务和 Claude 插件。密钥和收发过的文件还留在 <code>~/.phone-remote</code> 文件夹里，不需要就自己删除。Tailscale 要另外卸载。</p></div>
+<p>在电脑上运行卸载<a href="#commands">命令</a>，会移除本地服务和 Claude 插件。密码、密钥和收发过的文件还留在 <code>~/.phone-remote</code> 文件夹里，不需要就自己删除。Tailscale 要另外卸载。</p></div>
 <div class="card">
 <h3>换成 HTTPS 地址（可选）</h3>
 <p>浏览器会显示“不安全”，因为地址是 http 开头。Tailscale 已经全程加密，不换也可以放心用。</p>
-<p>想去掉这个提示，在电脑上对 Claude 说“按安装说明给 phone-remote 开启 HTTPS”。地址会变，手机要重新扫码，并重新添加到主屏幕。</p>
+<p>想去掉这个提示，在电脑上对 Claude 说“按安装说明给 phone-remote 开启 HTTPS”。地址会变，手机要打开新地址重新登录，并重新添加到主屏幕。</p>
 <p>开启后，电脑名和 Tailscale 网络名会出现在公开的证书记录里。别人能看到名字，但访问不了。</p></div></div>
 </section>
 <section id="security">
@@ -234,15 +274,15 @@ python3 server/mod.py install</pre></li>
 <p class="grey">能打开手机页面的人，就能控制你的会话。</p>
 <div class="stack">
 <div class="card">
-<h3>像保管密码一样保管二维码和连接码</h3>
-<p>不要截图发给别人。拿到其中任何一个，又能连到你电脑的人，就能看你的会话、发消息和批准操作。</p></div>
+<h3>设一个别处没用过的密码</h3>
+<p>知道密码、又能连到你电脑的人，就能看你的会话、发消息和批准操作。电脑上存的不是密码原文。连续输错 5 次，要等 5 分钟才能再试。</p></div>
 <div class="card">
 <h3>不要把电脑的端口开放到公网</h3>
 <p>不要用内网穿透、路由器端口映射，也不要用 Tailscale 的 Funnel 功能。</p></div>
 <div class="card">
 <h3>手机丢了</h3>
 <ol>
-<li>在电脑上对 Claude 说“运行 phone-remote 的 install.py reset”，或者自己运行这条<a href="#commands">命令</a>。密钥和连接码会换新，所有手机立刻失效，还在用的手机要重新扫码。</li>
+<li>在电脑上对 Claude 说“我的手机丢了，重置 phone-remote”，或者自己运行 <code>install.py reset</code> <a href="#commands">命令</a>。所有手机会立刻退出，你再设一个新密码，在还用的手机上重新登录。</li>
 <li>打开 <a href="https://login.tailscale.com/admin/machines">Tailscale 管理后台</a>，移除丢失的那部手机。</li>
 </ol></div></div>
 </section>
@@ -256,12 +296,21 @@ python3 server/mod.py install</pre></li>
 <li>确认手机打开的地址和电脑连接页上显示的一样。</li>
 <li>在电脑上运行 <code>install.py status</code> <a href="#commands">命令</a>，看服务是否正在运行。</li>
 </ol></div></details>
-<details><summary>连接页上没有二维码，只显示“先设置 Tailscale”</summary><div>
+<details><summary>电脑的页面上没有网址，只显示“先设置 Tailscale”</summary><div>
 <p>还没有填电脑的 Tailscale 地址。先在电脑上登录 Tailscale，再对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”。</p></div></details>
-<details><summary>手机页面要求输入连接码</summary><div>
-<p>链接已经失效。输入你保存的连接码，或者在电脑上打开连接页，重新扫码。</p></div></details>
+<details><summary>手机突然要求重新登录</summary><div>
+<p>密码被重设过，或者浏览器清除了数据。输入现在的账号和密码就行，忘了密码就<a href="#forgot">重设</a>。</p></div></details>
+<details><summary>提示输错太多次</summary><div>
+<p>连续输错 5 次会暂停登录 5 分钟。等一会儿再试，或者在电脑上<a href="#forgot">重设密码</a>，重设后可以马上登录。</p></div></details>
+<details><summary>设置密码的页面失效了</summary><div>
+<p>这个页面只能用一次，30 分钟内有效。在电脑上对 Claude 说“设置 phone-remote 密码”，会重新打开一个。</p></div></details>
 <details><summary>能看到会话，但不能发消息</summary><div>
-<p>这个会话在安装前就开着，要在电脑上<a href="#restart">重新打开 Claude</a>。没开着的终端会话只能看历史。</p></div></details>
+<p>多半是会话在安装前就开着，还没有重新加载：</p>
+<ul>
+<li>macOS 的 App 会话：它空闲后会自动重新加载。等了还是不行，就在电脑上对 Claude 说“重新加载 phone-remote 的会话”。</li>
+<li>Windows 和终端的会话：在电脑上<a href="#reload">重新打开</a>。</li>
+</ul>
+<p>没开着的终端会话只能看历史。</p></div></details>
 <details><summary>手机提示要回电脑处理</summary><div>
 <p>Claude 向你提问，或请你确认计划时，只能在电脑上回答。</p></div></details>
 <details><summary>能打开，但很慢</summary><div>
@@ -272,7 +321,12 @@ python3 server/mod.py install</pre></li>
 <li>联系电脑那边的宽带运营商，把光猫改成桥接。</li>
 </ol></div></details>
 <details><summary>Tailscale 的官网打不开</summary><div>
-<p>不影响使用，下载和管理另有网址，见<a href="#blocked">这里的说明</a>。</p></div></details></div>
+<p>不影响使用。下载和管理用的是另外两个网址，通常能直接打开，不需要代理：</p>
+<ul>
+<li>下载：<a href="https://pkgs.tailscale.com/stable/">pkgs.tailscale.com/stable</a>，有 macOS、Windows、Linux 和安卓的安装包。</li>
+<li>管理：<a href="https://login.tailscale.com/admin/machines">login.tailscale.com/admin</a>，可以查看和移除设备。</li>
+</ul>
+<p>电脑开着代理却只有官网打不开，多半是代理规则让 <code>tailscale.com</code> 直连。想看官网，就在规则最前面让 <code>tailscale.com</code> 和 <code>www.tailscale.com</code> 这两个域名走代理。其他 Tailscale 域名保持直连，否则手机连电脑可能变慢。</p></div></details></div>
 </section>
 <section id="commands">
 <h2>命令</h2>
@@ -291,9 +345,11 @@ python3 server/mod.py install</pre></li>
 <tbody>
 <tr><th scope="row"><code>install.py</code></th><td>安装或更新</td></tr>
 <tr><th scope="row"><code>install.py status</code></th><td>查看运行状态</td></tr>
-<tr><th scope="row"><code>install.py connect</code></th><td>在电脑上打开连接页</td></tr>
-<tr><th scope="row"><code>install.py away 地址</code></th><td>填上这台电脑的 Tailscale 地址</td></tr>
-<tr><th scope="row"><code>install.py reset</code></th><td>更换密钥和连接码，所有手机都要重新连接</td></tr>
+<tr><th scope="row"><code>install.py connect</code></th><td>在电脑上打开连接页，看手机要打开的网址</td></tr>
+<tr><th scope="row"><code>install.py password</code></th><td>设置或重设登录密码，重设后所有手机都要重新登录</td></tr>
+<tr><th scope="row"><code>install.py reload</code></th><td>重新加载安装前就开着的 App 会话，只支持 macOS</td></tr>
+<tr><th scope="row"><code>install.py away 地址</code></th><td>自动查到的 Tailscale 地址不对时，手动填</td></tr>
+<tr><th scope="row"><code>install.py reset</code></th><td>手机丢了时用：所有手机退出，重设密码，清空收发过的文件副本</td></tr>
 <tr><th scope="row"><code>install.py uninstall</code></th><td>卸载</td></tr></tbody></table></div>
 <div class="card">
 <h3>Linux 用另一组命令</h3>
@@ -301,7 +357,7 @@ python3 server/mod.py install</pre></li>
 <ul>
 <li>查看状态：<code>docker compose ps</code></li>
 <li>更新：<code>git pull</code>、<code>docker compose up -d --build</code>、<code>python3 server/mod.py install</code></li>
-<li>更换密钥：<code>rm ~/.phone-remote/phone.key ~/.phone-remote/code</code>、<code>docker compose restart</code></li>
+<li>重设密码，所有手机退出：<code>python3 install.py password</code></li>
 <li>卸载：<code>docker compose down</code>、<code>python3 server/mod.py uninstall</code></li>
 </ul></div></div>
 </section>

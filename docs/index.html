@@ -34,7 +34,7 @@
 <h2>手机怎么连到电脑</h2>
 <p class="sub"><span class="keep">两台设备都装上 Tailscale，</span><span class="keep">人在哪里，手机都能连回电脑。</span></p>
 <div class="net" role="group" aria-label="组网架构：手机经 Tailscale 连到电脑上的本地服务，再经 Claude 插件到 Claude 会话">
-<div class="phone"><strong class="big">手机</strong><span class="small">用浏览器<br>扫码打开</span></div>
+<div class="phone"><strong class="big">手机</strong><span class="small">用浏览器<br>登录打开</span></div>
 <div class="lanes"><div class="lane"><div class="center"><strong class="big">Tailscale</strong><div class="note">端到端加密的私有网络</div></div><div class="wire" aria-hidden="true"></div></div></div>
 <div class="computer"><strong class="big">你的电脑</strong>
 <div class="pc"><div class="part on"><strong>本地服务</strong><span>核对密钥，在手机和会话之间传递消息</span></div><span class="hop" aria-hidden="true"></span><div class="part"><strong>Claude 插件</strong><span>把消息交给会话，把进度传回手机</span></div><span class="hop" aria-hidden="true"></span><div class="part"><strong>Claude 会话</strong><span>在桌面 App 或终端里运行</span></div></div></div>
@@ -115,21 +115,21 @@
 <section class="pale" id="start">
 <div class="in pad">
 <h2>三步开始</h2>
-<p class="sub near grey">前两步在电脑上做，最后一步在手机上做。</p>
+<p class="sub near grey">把这句话发给电脑上的 Claude Code，它会装好需要的东西。</p>
 <div class="ask">
 <p id="ask">按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</p>
 <button type="button" id="copy">复制</button>
 </div>
 <ol class="g3 steps">
 <li class="step">
-<h3>1. 电脑：装 Tailscale</h3>
-<p class="say">安装后登录账号，手机靠它连到这台电脑。</p></li>
+<h3>1. 电脑：发给 Claude</h3>
+<p class="say">Claude 会装好 Tailscale 和 phone-remote，不用你找安装包、敲命令。</p></li>
 <li class="step">
-<h3>2. 电脑：发给 Claude</h3>
-<p class="say">把上面这句话发给 Claude Code，让它装好 phone-remote，再重新打开 Claude。</p></li>
+<h3>2. 电脑：登录和设密码</h3>
+<p class="say">Claude 停下来时，由你授权、登录 Tailscale，并设置手机登录密码。</p></li>
 <li class="step">
-<h3>3. 手机：扫码</h3>
-<p class="say">手机连上 Tailscale，登录同一个账号，再用相机扫电脑上显示的二维码。</p></li>
+<h3>3. 手机：打开网址登录</h3>
+<p class="say">手机连上 Tailscale，登录同一个账号，再用浏览器打开电脑的网址，输入密码。</p></li>
 </ol>
 <p class="more"><a href="/guide/">阅读完整文档</a></p>
 </div>
@@ -148,7 +148,9 @@
 <details><summary>电脑睡眠后还能用吗？</summary>
 <p>不能。电脑要开机、联网，并且不能睡眠。</p></details>
 <details><summary>手机丢了怎么办？</summary>
-<p>在电脑上对 Claude 说“运行 phone-remote 的 install.py reset”。所有手机会立刻失效，还在用的手机要重新扫码。</p></details>
+<p>在电脑上对 Claude 说“我的手机丢了，重置 phone-remote”。所有手机会立刻退出，要用新密码重新登录。</p></details>
+<details><summary>忘了登录密码怎么办？</summary>
+<p>在电脑上对 Claude 说“重设 phone-remote 密码”，在打开的页面里设一个新的，不需要旧密码。</p></details>
 <details><summary>有哪些事只能在电脑上做？</summary>
 <p>Claude 向你提问，或请你确认计划时，需要回电脑处理。</p></details>
 </div>
