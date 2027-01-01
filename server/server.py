@@ -3,7 +3,7 @@
 import glob, gzip, hmac, html, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import library, qr
+import library, models, qr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 密钥和配置都在用户目录，不进仓库；mod 读的是同一个文件夹
@@ -16,7 +16,7 @@ WAKE_SECONDS = 30         # 唤醒会话最多等这么久，之后撤回消息�
 KEEP_ITEMS = 300
 MAX_FILE = 200_000_000
 KEEP_FILES = 7 * 86400
-FAMILIES = ('fable', 'opus', 'sonnet', 'haiku')
+SETTINGS = ('model', 'effort')
 CAN_WAKE = sys.platform in ('darwin', 'win32')
 # 浏览器能直接看、又不会运行脚本的类型；其他一律只能下载
 PREVIEW = {
@@ -112,21 +112,13 @@ def can_wake(row):
     return bool(CAN_WAKE and row and re.fullmatch(r'local_[\w-]+', row['local']))
 
 
-def model_choices(offered, rows, now):
-    """能换的模型：桌面 App 里用过的具体型号，加上没用过的系列各自最新的一个。"""
-    known = {now, *(r['model'] for r in rows if r['source'] == 'app')}
-    used = {m for m in known if re.fullmatch(r'claude-[a-z]+(-\d+)+', m)}
-    newest = sorted(sorted(used), key=lambda m: [int(n) for n in re.findall(r'\d+', m)], reverse=True)
-    families = {m.split('-')[1] for m in used}
-    return newest + [m for m in offered if m in FAMILIES and m not in families]
-
-
 class Hub:
     def __init__(self):
         self.cv = threading.Condition()
         self.boot, self.rev, self.next_id = secrets.token_hex(4), 0, 0
         self.sessions, self.usage = {}, []
         self.library, self.phone_seen = library.Library(), 0.0
+        self.models = models.Models(HOME)
         self.rows, self.moved = {}, 0  # 会话编号 -> (列表里这一行, 第几版变的)；成员第几版变的
 
     # 以下方法都在持有 cv 时调用
@@ -154,7 +146,8 @@ class Hub:
             'id': sid, 'cwd': row.get('cwd', ''), 'source': row.get('source', 'app'), 'state': 'idle',
             'seen': 0.0, 'at': row.get('at') or time.time(), 'items': [],
             'inbox': old['inbox'] if old else [], 'live': None, 'asks': {},
-            'models': [], 'switch': old['switch'] if old else '', 'switch_sent': False, 'model': old['model'] if old else None, **fields,
+            # 模型和强度：能换哪些；正在换的；mod 说现在是什么；手机上选过什么。后两个带着当时 App 记的值
+            'can': [], 'sent': set(), **{k: dict(old[k]) if old else {} for k in ('switch', 'now', 'picked')}, **fields,
         }
         for ask in (old['asks'] if old else {}).values():
             ask['answer'] = ask['answer'] or 'elsewhere'
@@ -171,14 +164,58 @@ class Hub:
     def hello(self, sid, data, items):
         cwd = str(data.get('cwd', ''))
         source = 'app' if data.get('entrypoint') == 'claude-desktop' else 'cli'
-        models = [m for m in data.get('models') or [] if isinstance(m, str)] if source == 'app' else []
-        old, saved, now = self.sessions.get(sid) or {}, self.saved_model(sid), data.get('model')
-        # App 不知道手机上换过模型，会话重新启动后会用回原来的，这里再换一次；之后在 App 里换过就不管了
-        last = old.get('model') or ('', None)
-        want = old.get('switch') or (last[0] if last[1] == saved else '')
-        switch = want if models and now and want != now else ''
-        self.start(sid, items, switch=switch, switch_sent=False, cwd=cwd, source=source, state=data.get('state') or 'idle', seen=time.time(), models=models,
-                   model=(now, saved) if isinstance(now, str) else None)
+        s = self.start(sid, items, cwd=cwd, source=source, state=data.get('state') or 'idle', seen=time.time())
+        s['can'] = [n for n in SETTINGS if n in (data.get('settings') or [])] if source == 'app' else []
+        for name in s['can']:
+            # App 不知道手机上换过，会话重新启动后会用回原来的，这里再换一次；之后在 App 里换过就不管了
+            value, saved = s['picked'].get(name, ('', None))
+            s['now'].pop(name, None)
+            self.observe(s, name, data.get(name))
+            if name not in s['switch'] and saved == self.saved(sid, name) and value != data.get(name):
+                s['switch'][name] = value
+        if s['can']:
+            self.models.learn(os.path.dirname(library.APP_DIR), self.wake_up)
+
+    def wake_up(self):
+        with self.cv:
+            self.bump()
+
+    def saved(self, sid, name):
+        return (self.library.rows.get(sid) or {}).get(name, '')
+
+    def observe(self, s, name, value):
+        if isinstance(value, str) and value:
+            s['now'][name] = (value, self.saved(s['id'], name))
+
+    def setting(self, sid, name):
+        """电脑上又换了别的，就以电脑上的为准。"""
+        value, saved = (self.sessions.get(sid) or {'now': {}})['now'].get(name, ('', None))
+        return value if saved == self.saved(sid, name) else self.saved(sid, name)
+
+    def menu(self):
+        used = {r['model'] for r in self.library.rows.values() if r['source'] == 'app'}
+        return self.models.menu(used | {self.setting(sid, 'model') for sid in self.sessions})
+
+    def allows(self, sid, name, value):
+        menu = self.menu()
+        if name == 'model':
+            return value in [m['id'] for m in menu]
+        now = self.setting(sid, 'model')
+        return name == 'effort' and value in next((m['efforts'] for m in menu if m['id'] == now), models.EFFORTS)
+
+    def switched(self, s, name, value, problem):
+        want = s['switch'].pop(name, None)
+        s['sent'].discard(name)
+        self.observe(s, name, value)
+        paid = re.match(r'(.+?) uses usage credits', problem)
+        if name == 'model' and want:
+            self.models.set_paid(want, bool(paid))
+        if not problem and name in s['now']:
+            s['picked'][name] = s['now'][name]
+            return self.bump()
+        s['picked'].pop(name, None)
+        self.add(s, 'note', text=f'{paid[1]} 要用额外额度。先在电脑的 Claude 里选一次并同意，之后手机上就能换' if paid
+                 else f"{'模型' if name == 'model' else '强度'}没有换成：{problem}")
 
     def show_sent(self, s, message):
         for fid in message['files']:
@@ -213,8 +250,10 @@ class Hub:
             if s['live'] is None and e.get('text') and not self.said(s, e['text']):
                 self.add(s, 'claude', text=e['text'])
             s['live'] = None
-            if e.get('model'):
-                s['model'] = (str(e['model']), self.saved_model(s['id']))
+            for name in SETTINGS:
+                self.observe(s, name, e.get(name))
+                if e.get(name) and name in s['picked'] and s['picked'][name][0] != e[name]:
+                    del s['picked'][name]  # 后来在电脑上用命令换过
             if e.get('reason') != 'answer':
                 self.add(s, 'note', text='这一轮没有正常结束')
         elif kind == 'state':
@@ -232,18 +271,11 @@ class Hub:
             item = file_item(s['id'], str(e.get('id')))
             if item:
                 self.add(s, **{k: v for k, v in item.items() if k != 'at'})
-        elif kind == 'model':
-            # 电脑上又换了别的，就以电脑上的为准
-            s['switch'], s['model'] = '', (str(e.get('model')), self.saved_model(s['id']))
-            self.bump()
-            if e.get('problem'):
-                self.add(s, 'note', text=f"模型没有换成：{e['problem']}")
+        elif kind in SETTINGS:
+            self.switched(s, kind, e.get('value'), str(e.get('problem') or ''))
         elif kind == 'bye':
             s['seen'] = 0.0
             self.bump()
-
-    def saved_model(self, sid):
-        return (self.library.rows.get(sid) or {}).get('model', '')
 
     @staticmethod
     def said(s, text):
@@ -275,14 +307,11 @@ class Hub:
         folder = re.split(r'[/\\]', cwd.rstrip('/\\'))[-1]
         project = row['project'] if row else library.project_of(cwd)
         last = next((i for i in reversed(items) if i['kind'] in ('user', 'claude')), None)
-        now, saved = s.get('model') or ('', None)
-        offered = s.get('models') if is_online else None
-        model = now if saved == row.get('model', '') else row.get('model', '')
         return {
             'id': sid, 'title': row.get('title') or folder or '未命名会话',
             'project': project, 'pinned': row.get('pinned', False), 'group': row.get('group', ''), 'parent': row.get('parent', ''),
-            'model': model, 'models': model_choices(offered, self.library.rows.values(), model) if offered else [],
-            'switch': s.get('switch', '') if is_online else '', 'effort': row.get('effort', ''),
+            'model': self.setting(sid, 'model'), 'effort': self.setting(sid, 'effort'),
+            'can': s['can'] if is_online else [], 'switch': dict(s['switch']) if is_online else {},
             'source': row.get('source') or s.get('source'), 'online': is_online,
             'state': s.get('state', 'idle') if is_online else 'idle',
             'at': max(s.get('at', 0), row.get('at', 0)), 'can_send': is_online or can_wake(row),
@@ -455,9 +484,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(409, 'hello first')
             s['seen'] = time.time()
             if path == '/mod/next':
-                if s['switch'] and not s['switch_sent']:  # 先换模型，再发后面的消息
-                    s['switch_sent'] = True
-                    return self.reply(200, json.dumps({'model': s['switch']}))
+                name = next((n for n in s['switch'] if n not in s['sent']), None)
+                if name:  # 先换模型和强度，再发后面的消息
+                    s['sent'].add(name)
+                    return self.reply(200, json.dumps({'set': name, 'value': hub.models.alias(s['switch'][name])}))
                 if not s['inbox']:
                     return self.reply(200)
                 m = s['inbox'].pop(0)
@@ -487,7 +517,8 @@ class Handler(BaseHTTPRequestHandler):
                 items = [i for i in (hub.sessions.get(sid) or {'items': []})['items'] if i['rev'] > since]
             else:  # 更新前就开着的旧页面，要完整的列表和所有会话的内容
                 items = [i for x in rows if x['id'] in hub.sessions for i in hub.sessions[x['id']]['items'] if i['rev'] > after]
-            out = {'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': rows, 'ids': ids, 'groups': hub.library.groups, 'items': items}
+            menu = {'menu': hub.menu()} if sid not in (None, '-') else {}
+            out = {**menu, 'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': rows, 'ids': ids, 'groups': hub.library.groups, 'items': items}
             body = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
         self.reply(200, body, 'application/json', is_page=True)
 
@@ -500,12 +531,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200) if self.open(sid) else self.reply(404)
         if path == '/send':
             return self.send(sid, data)
-        if path == '/model':
+        if path == '/set':
+            name, value = data.get('name'), data.get('value')
             with hub.cv:
-                s, want = hub.sessions.get(sid), data.get('model')
-                if not hub.is_online(s) or s['switch'] or want not in hub.summary(sid)['models']:
+                s = hub.sessions.get(sid)
+                if not hub.is_online(s) or name not in s['can'] or name in s['switch'] or not hub.allows(sid, name, value):
                     return self.reply(409)
-                s['switch'], s['switch_sent'] = want, False
+                s['switch'][name] = value
                 hub.bump()
                 return self.reply(200)
         if path == '/decide':

@@ -79,46 +79,48 @@ for (const asUser of [false, true]) {
     await clock.advance(5000)
     expect(sent.join()).toBe(`hello:${asUser}`)
     expect([...origins].join()).toBe('http://127.0.0.1:4000')
-    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', entrypoint: 'claude-desktop', models: ['opus', 'haiku'], model: 'claude-opus-5-6' })
+    expect(JSON.parse(hello)).toEqual({ cwd: '/repo', state: 'idle', entrypoint: 'claude-desktop', settings: ['model', 'effort'], model: 'claude-opus-5-6' })
   })
 }
 
-for (const [name, after, want] of [
-  ['works', 'claude-haiku-5-5', { kind: 'model', model: 'claude-haiku-5-5' }],
-  ['is refused', 'claude-opus-5-6', { kind: 'model', model: 'claude-opus-5-6', problem: 'answer' }],
+for (const [name, value, text, after, want] of [
+  ['model', 'haiku', 'Set model to `Haiku 5.5` for this session only', 'claude-haiku-5-5', { kind: 'model', value: 'claude-haiku-5-5' }],
+  ['model', 'fable', 'Fable uses credits', 'claude-opus-5-6', { kind: 'model', value: 'claude-opus-5-6', problem: 'Fable uses credits' }],
+  ['effort', 'max', 'Set effort level to max (this session only): x', 'claude-opus-5-6', { kind: 'effort', value: 'max' }],
+  ['effort', 'max', 'Not applied', 'claude-opus-5-6', { kind: 'effort', problem: 'Not applied' }],
+  ['config', 'x', '', 'claude-opus-5-6', undefined],
 ] as const) {
-  test(`switching the model ${name}`, async ($, on) => {
+  test(`/${name} ${value}: ${text || 'ignored'}`, async ($, on) => {
     let ran = ''
     let reads = 0
     // 和真实引擎一样：命令返回后，先读到的还是旧模型
     engine(on, false, 'claude-desktop', () => (ran && ++reads > 3 ? after : 'claude-opus-5-6'))
     const clock = mock.clock(on)
-    const next = [answer(200, JSON.stringify({ model: 'haiku' }))]
+    const next = [answer(200, JSON.stringify({ set: name, value }))]
     const events: unknown[] = []
-    on('command.run', (_, e) => { ran = `/${e.command} ${e.args}`; return { text: 'answer' } })
+    on('command.run', (_, e) => { ran = `/${e.command} ${e.args}`; return { text } })
     on('http.fetch', (_, e) => {
       if (e.url.endsWith('/mod/event')) events.push(JSON.parse(String(e.init?.body)))
       return e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)
     })
     await $.session.start(START)
     await clock.advance(6000)
-    expect(ran).toBe('/model haiku')
-    expect(events).toEqual([want])
+    expect(ran).toBe(want ? `/${name} ${value}` : '')
+    expect(events).toEqual(want ? [want] : [])
   })
 }
 
-test('a terminal session offers no models', async ($, on) => {
+test('a terminal session offers no settings', async ($, on) => {
   engine(on, false, 'cli')
   const clock = mock.clock(on)
-  const next = [answer(409)]
   let hello = ''
   on('http.fetch', (_, e) => {
     if (e.url.endsWith('/mod/hello')) hello = String(e.init?.body)
-    return e.url.endsWith('/mod/next') ? (next.shift() ?? answer(200)) : answer(200)
+    return answer(200)
   })
   await $.session.start(START)
   await clock.advance(3000)
-  expect(JSON.parse(hello).models).toEqual([])
+  expect(JSON.parse(hello).settings).toEqual([])
 })
 
 test('a file from the phone lands in the scratchpad and is named in the message', async ($, on) => {

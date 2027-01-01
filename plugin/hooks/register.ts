@@ -70,39 +70,38 @@ export const describe = (tool: string, input: unknown) => {
   return `${tool}${what ? `：${String(what).slice(0, 160)}` : ''}`
 }
 
-// 能换成哪些模型。只给桌面 App：终端里的 /model 会连默认模型一起改掉
-async function models($: EngineInterface): Promise<readonly string[]> {
+// 手机上能换哪些设置。只给桌面 App：终端里的 /model 和 /effort 会连默认值一起改掉
+async function settings($: EngineInterface) {
   if ((await entrypoint($)) !== 'claude-desktop') return []
-  try {
-    const row = (await $.config.list()).find(r => r.key === 'model')
-    return row && !row.isLocked ? (row.options ?? []) : []
-  } catch {
-    return []
-  }
+  const row = await $.config.list().then(rows => rows.find(r => r.key === 'model'), () => undefined)
+  return row && !row.isLocked ? ['model', 'effort'] : []
 }
 
 // 会话正忙时，引擎会等这一轮结束再换
-async function switchModel($: EngineInterface, model: string) {
+let effort: string | undefined
+async function change($: EngineInterface, name: string, value: string) {
+  if (name !== 'model' && name !== 'effort') return
   const before = await $.session.model()
-  let text = ''
-  try {
-    text = (await $.command.run({ command: 'model', args: model })).text ?? ''
-  } catch (error) {
-    text = error instanceof Error ? error.message : String(error)
+  const text = await $.command.run({ command: name, args: value }).then(got => got.text ?? '', String)
+  let now: string | undefined
+  if (name === 'effort') {
+    now = text.match(/^Set effort level to (\w+)/)?.[1]
+    effort = now ?? effort
+  } else {
+    // 命令返回后，要过一会儿才读得到新模型
+    for (let n = 0; n < 10 && (now ?? before) === before; n++) {
+      if (n) await $.clock.sleep(200)
+      now = await $.session.model()
+    }
   }
-  // 命令返回后，要过一会儿才读得到新模型
-  let now = await $.session.model()
-  for (let n = 0; n < 10 && now === before; n++) {
-    await $.clock.sleep(200)
-    now = await $.session.model()
-  }
-  await report($, { kind: 'model', model: now, ...(now === before ? { problem: text.slice(0, 300) } : {}) })
+  const isDone = name === 'effort' ? now !== undefined : now !== before || text.startsWith('Set model to')
+  await report($, { kind: name, value: now, ...(isDone ? {} : { problem: text.slice(0, 300) || '没有说明原因' }) })
 }
 
 async function hello($: EngineInterface) {
   const state = (await $.session.info()).state?.status
   // 历史由本地服务从会话记录里读，这里只报到
-  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, entrypoint: await entrypoint($), models: await models($), model: await $.session.model() })
+  await call($, '/mod/hello', { cwd: await $.session.cwd(), state, entrypoint: await entrypoint($), settings: await settings($), model: await $.session.model(), effort })
 }
 
 // 手机传来的文件放进会话的临时文件夹，Claude 读那里不用再问人
@@ -191,7 +190,7 @@ export const register: Register = on => {
         if (got.status === 409) await hello($) // 服务重启过
         else if (got.ok && got.text) {
           const message = JSON.parse(got.text)
-          void (message.model ? switchModel($, message.model) : submit($, message))
+          void (message.set ? change($, message.set, message.value) : submit($, message))
         }
       } catch {
         // 服务没开，下一秒再试
@@ -241,6 +240,7 @@ export const register: Register = on => {
 
   on('turn.step', async function* ($, e, next) {
     const isMain = e.agentId === undefined
+    if (isMain && e.effort !== undefined) effort = String(e.effort)
     const chunks = next(e)
     for await (const chunk of chunks) {
       if (isMain && chunk.kind === 'text') stream($, chunk.text)
@@ -258,7 +258,7 @@ export const register: Register = on => {
     const done = await next(e)
     if (e.agentId === undefined) {
       await sending
-      await report($, { kind: 'reply', reason: e.reason, text: done.text, model: await $.session.model() })
+      await report($, { kind: 'reply', reason: e.reason, text: done.text, model: await $.session.model(), effort })
     }
     return done
   })

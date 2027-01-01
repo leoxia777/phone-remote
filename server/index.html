@@ -83,11 +83,19 @@ button:disabled,textarea:disabled{opacity:.5}
 #bar button{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%}
 #bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #attach{background:none;color:var(--dim)}
-#model{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;font-size:14px;color:var(--dim);border-radius:10px}
+#bar #model{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1;width:auto;min-width:0;padding:0 4px;background:none;color:var(--dim);font-size:14px;font-weight:400;border-radius:10px;opacity:1}
 #model span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#model.can::after{content:"";flex:none;width:6px;height:6px;margin:-4px 4px 0 0;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#model select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
-#model:has(select:focus-visible){outline:3px solid var(--warn);outline-offset:-2px}
+#model:enabled::after,#menu .fold::after{content:"";flex:none;width:6px;height:6px;margin:-4px 4px 0 2px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#menu{position:fixed;inset:auto 12px 0 auto;margin:0;width:min(300px,calc(100vw - 24px));max-height:65dvh;overflow-y:auto;padding:6px 0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink)}
+#menu::backdrop{background:rgba(0,0,0,.3)}
+#menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 16px;border:0;border-radius:0;background:none;font-weight:400;text-align:left}
+#menu b{flex:1;font-weight:400}
+#menu small{font-size:13px;color:var(--dim)}
+#menu svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--me);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#menu .fold{border-top:1px solid var(--line);margin-top:4px}
+#menu .fold[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+#menu .in{padding-left:32px}
+#menu p{margin:4px 0 0;padding:10px 16px 6px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
 #picked{display:flex;flex-direction:column;gap:2px;padding:2px 4px 2px 10px;font-size:14px;border-bottom:1px solid var(--line)}
 #picked div{display:flex;align-items:center;gap:10px}
 #picked span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -107,7 +115,8 @@ textarea{display:block;width:100%;font:inherit;max-height:140px;padding:9px 10px
 <button id="others" hidden></button>
 <section id="asks" aria-label="等待批准"></section>
 <p id="closed" hidden>这个会话没开着，只能看。在电脑上打开它，就能从手机发消息。</p>
-<form id="form" hidden><div id="picked" hidden></div><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><input type="file" id="files" multiple hidden><div id="bar"><button type="button" id="attach" aria-label="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><div id="model"><span id="model-now"></span><select id="models" aria-label="模型" hidden></select></div><button class="yes" id="send" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></form>
+<form id="form" hidden><div id="picked" hidden></div><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><input type="file" id="files" multiple hidden><div id="bar"><button type="button" id="attach" aria-label="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="model" aria-haspopup="dialog" disabled><span id="model-now"></span></button><button class="yes" id="send" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></form>
+<dialog id="menu" aria-label="模型和强度"></dialog>
 <script>
 const $ = id => document.getElementById(id)
 // 记住密钥：以后不带 # 打开、刷新或从书签进来都不用再扫码
@@ -116,7 +125,7 @@ let KEY = localStorage.getItem('key') || ''
 const WINDOWS = { five_hour: '5 小时额度', seven_day: '7 天额度' }
 const FROM = { phone: '手机', composer: '电脑', sdk: '电脑', peer: '其他会话', 'peer-send-message': '其他会话', bridge: 'Remote Control', 'task-notification': '后台任务', 'scheduled-trigger': '定时任务' }
 const ANSWERS = { allow: '你在手机上同意了', deny: '你在手机上拒绝了', timeout: '手机没有回应，请在电脑上确认', elsewhere: '已在电脑上处理' }
-let boot = '', rev = 0, sessions = [], link = '', picked = [], isSending = false
+let boot = '', rev = 0, sessions = [], menu = [], link = '', picked = [], isSending = false
 let open = history.state?.sid || null     // 正在看的会话
 const rows = new Map(), got = new Map()   // 会话 -> 列表里的一行；会话 -> 内容收到了第几版
 let waitingFeed = null
@@ -146,11 +155,9 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const setText = (n, text) => { if (n.textContent !== text) n.textContent = text }
 const short = text => text.length > 7 ? text.slice(0, 6) + '…' : text
 const EFFORT = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
-const FAMILIES = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }
 // claude-opus-5-6 显示成 Opus 5.6；认不出的原样显示
 const modelName = id => {
   const [, name, version] = id.match(/^claude-([a-z]+)-(\d{1,2}(?:-\d{1,2})?)(?!\d)/) || []
-  if (FAMILIES[id]) return `${FAMILIES[id]} 最新版`
   return name ? `${name[0].toUpperCase()}${name.slice(1)} ${version.replace('-', '.')}` : id
 }
 const ago = t => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? '刚刚' : m < 60 ? `${Math.floor(m)} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(t * 1000).toLocaleDateString('zh-CN') }
@@ -308,34 +315,54 @@ function render() {
   if (inside) { $('empty').hidden = true; $('text').disabled = $('attach').disabled = isSending; fit(); renderLog() }
   else { $('asks').replaceChildren(); renderList() }
 }
+const effortName = e => EFFORT[e] || e
 function drawModel(s) {
-  const now = s?.model ? `${modelName(s.model)}${s.effort ? `，强度${EFFORT[s.effort] || s.effort}` : ''}` : ''
-  setText($('model-now'), s?.switch ? `${s.state === 'busy' ? '这轮结束后换成' : '正在换成'} ${modelName(s.switch)}` : now)
-  const list = s?.models || [], can = list.length > 0 && !s.switch, box = $('models')
-  $('model').classList.toggle('can', can)
-  box.hidden = !can
-  const key = JSON.stringify([open, s?.model, list])
-  if (box.dataset.key === key) return   // 选单开着时重画，手机会把它收起来
-  box.dataset.key = key
-  const group = el('optgroup')
-  group.label = '只换这个会话。下一条消息会重读整个对话，多用一些额度'
-  group.append(...(list.includes(s?.model) || !s?.model ? list : [s.model, ...list]).map(m => {
-    const o = el('option', '', modelName(m)); o.value = m; return o
-  }))
-  box.replaceChildren(group)
-  box.value = s?.model || ''
+  const next = s?.switch || {}, wait = s?.state === 'busy' ? '这轮结束后换成' : '正在换成'
+  const to = [next.model && modelName(next.model), next.effort && `强度${effortName(next.effort)}`].filter(Boolean)
+  const now = [s?.model && modelName(s.model), s?.effort && `强度${effortName(s.effort)}`].filter(Boolean)
+  setText($('model-now'), to.length ? `${wait} ${to.join('，')}` : now.join('，'))
+  $('model').disabled = !s?.can?.length || !menu.length || to.length > 0
+  if ($('menu').open && $('model').disabled) $('menu').close()
 }
-$('models').onchange = async () => {
-  const sid = open, model = $('models').value
-  const r = await call('/model', { sid, model }).catch(() => null)
-  $('models').dataset.key = ''
-  link = r?.ok ? '' : '模型没换成，请重试'
+function drawMenu(unfolded) {
+  const s = sessions.find(x => x.id === open), item = menu.find(m => m.id === s.model)
+  const row = (text, isNow, pick, note, kind = '') => {
+    const b = el('button', kind); b.append(el('b', '', text))
+    if (note) b.append(el('small', '', note))
+    if (isNow) { b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'); b.setAttribute('aria-current', 'true') }
+    b.onclick = pick; return b
+  }
+  const fold = (name, text, note, rows) => {
+    const isOpen = unfolded === name, b = row(text, false, () => { drawMenu(isOpen ? '' : name); $('menu').querySelector(`[data-fold=${name}]`).focus() }, note, 'fold')
+    b.dataset.fold = name; b.setAttribute('aria-expanded', isOpen)
+    return isOpen ? [b, ...rows()] : [b]
+  }
+  const model = (m, kind) => row(modelName(m.id), m.id === s.model, () => change('model', m.id, s.model), m.paid && '要额外额度', kind)
+  const more = menu.filter(m => m.more), efforts = item?.efforts || []
+  $('menu').replaceChildren(
+    ...menu.filter(m => !m.more).map(m => model(m)),
+    ...(efforts.length ? fold('effort', '强度', s.effort && effortName(s.effort), () => efforts.map(e => row(effortName(e), e === s.effort, () => change('effort', e, s.effort), '', 'in'))) : []),
+    ...(more.length ? fold('more', '更多模型', '', () => more.map(m => model(m, 'in'))) : []),
+    el('p', '', '只影响这个会话。换模型后，下一条消息会重读整个对话，多用一些额度。'))
+}
+async function change(name, value, now) {
+  const sid = open
+  $('menu').close()
+  if (value === now) return
+  const r = await call('/set', { sid, name, value }).catch(() => null)
+  link = r?.ok ? '' : '没换成，请重试'
   render()
 }
+$('model').onclick = () => {
+  drawMenu(menu.find(m => m.id === sessions.find(x => x.id === open)?.model)?.more ? 'more' : '')
+  $('menu').style.bottom = `${innerHeight - $('model').getBoundingClientRect().top + 6}px`
+  $('menu').showModal()
+}
+$('menu').onclick = e => { if (e.target === $('menu')) $('menu').close() }   // 点到选单外面
 function show(sid) {
   order = []; listed = ''
   open = sid; picked = []; drawPicked(); nodes.clear(); $('log').replaceChildren(); $('asks').replaceChildren(); $('text').value = ''
-  render(); $('main').scrollTop = sid ? $('main').scrollHeight : 0
+  $('menu').close(); render(); $('main').scrollTop = sid ? $('main').scrollHeight : 0
   if (sid) waitingFeed?.abort()   // 不等上一次请求，马上要这个会话的内容
   if (sid) call('/open', { sid }).catch(() => {})   // 没在运行的会话，让电脑去读历史
 }
@@ -362,7 +389,7 @@ async function loop() {
       for (const s of f.sessions) rows.set(s.id, s)
       if (f.ids) { const now = new Set(f.ids); for (const id of rows.keys()) if (!now.has(id)) { rows.delete(id); got.delete(id) } }
       if (asked) got.set(asked, f.rev)
-      rev = f.rev; sessions = [...rows.values()]; groups = f.groups; link = ''
+      rev = f.rev; sessions = [...rows.values()]; groups = f.groups; menu = f.menu || menu; link = ''
       const isNewAsk = sessions.some(s => s.asks > (asksBefore.get(s.id) || 0))
       for (const i of f.items) items.set(i.id, i)
       const first = new Map(sessions.map(s => [s.id, s.first]))
