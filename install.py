@@ -5,8 +5,8 @@
 python3 install.py               安装或更新：装 mod、装本地服务、打开手机连接页；已经是最新的部分会跳过
 python3 install.py status        检查每一步是否正常
 python3 install.py connect       再次打开手机连接页
-python3 install.py away 地址     填上组网工具给这台电脑的地址，外出时用；填 off 去掉
-                                 已经有 HTTPS 网址就填完整网址，比如 https://my-mac.example.ts.net
+python3 install.py away 地址     填上这台电脑的 Tailscale 地址，手机靠它连接；填 off 去掉
+                                 开了 HTTPS 就填完整网址，比如 https://my-mac.example.ts.net
 python3 install.py reset         手机丢了或链接泄露：换掉密钥和连接码，所有手机要重新连
 python3 install.py uninstall     移除 mod 和本地服务
 """
@@ -34,8 +34,11 @@ def show_page():
 def install(is_replace=False):
     is_mod_new = mod.install(None, is_replace)
     service.install()
-    show_page()
-    print('还没连过手机的话，用手机扫页面上的二维码。')
+    if config().get('awayHost'):
+        show_page()
+        print('还没连过手机的话，用手机扫页面上的二维码。')
+    else:
+        print('还没有填 Tailscale 地址。在电脑上装好 Tailscale 并登录，再运行 install.py away 地址，就会打开手机连接页。')
     if is_mod_new:
         print('还要退出再打开 Claude，让已经开着的会话也加载。')
 
@@ -52,7 +55,7 @@ def status():
     service.status()
     if service.is_up():
         rows = loaded()
-        print(f"外出地址：{config().get('awayHost') or '没有填'}")
+        print(f"Tailscale 地址：{config().get('awayHost') or '没有填'}")
         print(f"会话：共 {len(rows)} 个，其中 {sum(r['online'] for r in rows)} 个正在运行并已连上")
     mod.status()
 

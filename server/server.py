@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """手机网页和各会话里的 mod 之间的本地服务。只转发，不替用户做任何批准决定。"""
-import glob, gzip, hmac, html, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse
+import glob, gzip, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import library, models, qr
@@ -606,21 +606,6 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, box['answer']) if box['answer'] in ('allow', 'deny') else self.reply(504, box['answer'])
 
 
-def lan_ip():
-    if sys.platform == 'darwin':  # 直接问各块网卡，避免拿到 VPN 的虚拟地址
-        for n in range(10):
-            got = subprocess.run(['ipconfig', 'getifaddr', f'en{n}'], capture_output=True, text=True).stdout.strip()
-            if got:
-                return got
-        return '127.0.0.1'
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try:
-            s.connect(('192.0.2.1', 9))  # 只查本机会走哪个地址，不会真的发包
-            return s.getsockname()[0]
-        except OSError:
-            return '127.0.0.1'
-
-
 def write_private(name, text):
     path = os.path.join(HOME, name)
     if os.path.exists(path):
@@ -631,24 +616,28 @@ def write_private(name, text):
         f.write(text)
 
 
+NO_ADDRESS = """<section><h2>先设置 Tailscale</h2><ol>
+<li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>
+<li>对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”，或者自己运行 <code>install.py away 地址</code>。</li>
+<li>再打开这一页，这里就会有二维码。</li></ol></section>"""
+
+
 def page_url(place):
-    """配置里可以只填地址，也可以填一个 https 网址（由组网工具或反向代理提供证书，转发到本机端口）。"""
+    """可以只填 Tailscale 地址，也可以填 tailscale serve 给的 https 网址，它会转发到本机端口。"""
     return place.rstrip('/') if place.startswith('https://') else f'http://{place}:{PORT}'
 
 
 def write_links():
     """手机链接和连接页都只写进用户目录里的文件，不从网络上提供。"""
-    c = config()
-    home = os.environ.get('PHONE_REMOTE_HOST') or c.get('host') or lan_ip()
-    places = [('在家：手机和电脑连同一个 Wi-Fi', home)]
-    if c.get('awayHost'):
-        places.append(('外出：两边都连上你的组网工具', c['awayHost']))
-    places = [(name, page_url(place)) for name, place in places]
-    write_private('phone-link.txt', ''.join(f'{url}/#{PHONE_KEY}\n' for _, url in places))
-    cards = ''.join(f"<section><h2>{html.escape(name)}</h2>{qr.svg(f'{url}/#{PHONE_KEY}')}"
-                    f"<p>{html.escape(url)}</p></section>" for name, url in places)
+    place = config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST')
+    link, card = '', NO_ADDRESS
+    if place:
+        url = page_url(place)
+        link = f'{url}/#{PHONE_KEY}'
+        card = f'<section>{qr.svg(link)}<p>{html.escape(url)}</p></section>'
+    write_private('phone-link.txt', link and link + '\n')
     with open(os.path.join(HERE, 'connect.html'), encoding='utf-8') as f:
-        write_private('connect.html', f.read().replace('{{cards}}', cards).replace('{{code}}', CODE))
+        write_private('connect.html', f.read().replace('{{card}}', card).replace('{{code}}', CODE))
 
 
 def forget_old_files():
@@ -677,7 +666,6 @@ def rescan():
 if __name__ == '__main__':
     write_links()
     hub.library.scan()
-    every(30, write_links)  # 开机时网络可能还没好，换网络后地址也会变
     every(5, rescan)
     every(3600, forget_old_files)
     # 链接里有密钥，只写进文件，不打到日志里

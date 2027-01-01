@@ -7,7 +7,7 @@ services:
     ports:
       - "18787:18787"
     environment:
-      PHONE_REMOTE_HOST: ${PHONE_REMOTE_HOST:?先复制 .env.example 为 .env，填上电脑的局域网地址}
+      PHONE_REMOTE_HOST: ${PHONE_REMOTE_HOST:?先复制 .env.example 为 .env，填上电脑的 Tailscale 地址}
     volumes:
       # mod 在宿主机上读同一个文件夹里的密钥
       - ${PHONE_REMOTE_HOME:-~/.phone-remote}:/data

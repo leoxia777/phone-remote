@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_server.py"""
 import gzip, json, os, shutil, tempfile, threading, time, unittest, urllib.error, urllib.request
+from unittest import mock
 
 ROOT = tempfile.mkdtemp()
 os.environ.update(PHONE_REMOTE_HOME=f'{ROOT}/home', CLAUDE_PROJECTS_DIR=f'{ROOT}/projects', CLAUDE_SESSIONS_DIR=f'{ROOT}/app')
@@ -431,16 +432,26 @@ class T(unittest.TestCase):
 
     def test_links_are_private_files(self):
         with open(os.path.join(server.HOME, 'config.json'), 'w') as f:
-            json.dump({'host': '10.0.0.9', 'awayHost': 'mac.example'}, f)
+            json.dump({'awayHost': 'mac.example'}, f)
         server.write_links()
         path = os.path.join(server.HOME, 'connect.html')
         with open(path, encoding='utf-8') as f:
             page = f.read()
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-        self.assertEqual(page.count('<svg'), 2)
+        self.assertEqual(page.count('<svg'), 1)
         self.assertIn(server.CODE, page)
         self.assertNotIn('{{', page)
         self.assertEqual(req('/connect.html')[0], 404)
+
+    def test_asks_for_tailscale_before_there_is_an_address(self):
+        with mock.patch.object(server, 'config', dict), mock.patch.dict(os.environ):
+            os.environ.pop('PHONE_REMOTE_HOST', None)
+            server.write_links()
+        with open(os.path.join(server.HOME, 'connect.html'), encoding='utf-8') as f:
+            page = f.read()
+        self.assertIn('先设置 Tailscale', page)
+        self.assertNotIn('<svg', page)
+        self.assertEqual(os.path.getsize(os.path.join(server.HOME, 'phone-link.txt')), 0)
 
 
 if __name__ == '__main__':

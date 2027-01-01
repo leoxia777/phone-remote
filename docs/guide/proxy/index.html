@@ -1,0 +1,171 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone 一直开着代理 - phone-remote</title>
+<meta name="description" content="用 Stash、Surge 或 Shadowrocket 内置的 Tailscale，代理和远程控制同时用。">
+<link rel="canonical" href="https://phone-remote.nexthubx.io/guide/proxy/">
+<link rel="stylesheet" href="/site.css">
+<!-- 字体在后台加载，连不上时用系统字体，不耽误打开页面 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" media="print" onload="this.media='all'">
+</head>
+<body>
+<header class="top">
+<div class="in bar">
+<a class="logo" href="/">phone-remote</a>
+<nav class="menu" aria-label="主导航"><a href="/">首页</a><a href="/guide/" aria-current="page">文档</a><a href="https://github.com/leoxia777/phone-remote">GitHub</a></nav>
+<a class="cta" href="/guide/">快速开始</a>
+</div>
+</header>
+<div class="head"><div class="in child">
+<p class="back"><a href="/guide/#phone-tailscale">返回文档</a></p>
+<h1>iPhone 一直开着代理</h1>
+<p>用代理 App 内置的 Tailscale，代理和远程控制同时用。这是手机端第 4 步的一种做法。</p></div></div>
+<div class="in doc">
+<nav class="toc" aria-label="目录"><a href="#before">开始之前</a><a href="#stash">Stash</a><a href="#surge">Surge</a><a href="#shadowrocket">Shadowrocket</a><a href="#finish">扫码连接</a></nav>
+<main>
+<section id="before">
+<h2>开始之前</h2>
+<p class="grey">下面三款代理 App，只看你在用的那一款。没有一直开代理的，不用看这一页。</p>
+<div class="stack">
+<div class="card">
+<h3>电脑上</h3>
+<p>先做完<a href="/guide/#computer">电脑端的三步</a>。电脑上仍然要装 Tailscale 并登录。</p></div>
+<div class="card">
+<h3>手机上</h3>
+<ul>
+<li>不要装 Tailscale App。已经装了的，把它断开。</li>
+<li>在代理 App 里登录 Tailscale 时，用和电脑相同的账号。</li>
+<li>不要把 Tailscale 选成上网用的节点，其他流量照旧走你原来的代理。</li>
+</ul></div></div>
+</section>
+<section id="stash">
+<h2>Stash</h2>
+<p class="grey">需要 3.6 或更高版本。截图是英文界面，橙色框是要点或要填的地方。</p>
+<ol class="cells">
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-1.png" width="591" height="640" loading="lazy" alt="Stash 首页，Override 卡片已打开"><span class="mark" aria-hidden="true" style="left: 3.38%; top: 36.56%; width: 45.69%; height: 29.22%"></span></div><div>
+<h3>1. 打开 Override</h3>
+<p class="say">在首页打开 Override（覆写）的开关，再点进去。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-2.png" width="591" height="640" loading="lazy" alt="Override 列表，右上角有加号"><span class="mark" aria-hidden="true" style="left: 75.47%; top: 5.16%; width: 8.97%; height: 8.28%"></span></div><div>
+<h3>2. 新建覆写</h3>
+<p class="say">点右上角的“+”，新建一个本地覆写。图里的 phone-remote 是建好后的样子。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-3.png" width="591" height="640" loading="lazy" alt="Description 页面，Name 填 phone-remote"><span class="mark" aria-hidden="true" style="left: 4.06%; top: 30.94%; width: 91.88%; height: 12.66%"></span><span class="mark" aria-hidden="true" style="left: 77.16%; top: 4.22%; width: 19.46%; height: 11.56%"></span></div><div>
+<h3>3. 填写名称</h3>
+<p class="say">进入 Description，Name 填 <code>phone-remote</code>，点 Save。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-4.png" width="591" height="640" loading="lazy" alt="覆写编辑页面，Proxy 一栏里有 Local Proxies"><span class="mark" aria-hidden="true" style="left: 4.06%; top: 55.94%; width: 91.88%; height: 14.38%"></span></div><div>
+<h3>4. 打开 Local Proxies</h3>
+<p class="say">回到编辑页面，在 Proxy 一栏点 Local Proxies。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-5.png" width="591" height="640" loading="lazy" alt="Proxies 页面，右上角有加号"><span class="mark" aria-hidden="true" style="left: 85.62%; top: 5.94%; width: 8.80%; height: 8.28%"></span></div><div>
+<h3>5. 添加节点</h3>
+<p class="say">点右上角的“+”，下一步填写内容。图里的 my-tailnet 是填好后的样子。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-6.png" width="591" height="640" loading="lazy" alt="Proxy 页面，类型为 tailscale"><span class="mark" aria-hidden="true" style="left: 3.72%; top: 0.94%; width: 92.55%; height: 13.59%"></span><span class="mark" aria-hidden="true" style="left: 3.72%; top: 28.59%; width: 92.55%; height: 13.59%"></span><span class="mark" aria-hidden="true" style="left: 3.72%; top: 83.44%; width: 92.55%; height: 12.81%"></span></div><div>
+<h3>6. 填写节点</h3>
+<p class="say">Name 填 <code>my-tailnet</code>，Proxy Type 选 tailscale，Machine Name 给手机起个名字，例如 <code>iphone-stash</code>。其他保持 Not set，点 Save。</p></div></li>
+<li class="cell"><div class="shot"><img src="/guide/proxy/stash-7.png" width="591" height="640" loading="lazy" alt="phone-remote 覆写详情，Enable 已打开"><span class="mark" aria-hidden="true" style="left: 3.72%; top: 51.56%; width: 92.55%; height: 13.12%"></span></div><div>
+<h3>7. 启用覆写</h3>
+<p class="say">打开 Enable，确认 Proxy Nodes 显示 1 项，然后重新启动 Stash。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>代理列表</strong><span>示意图</span></div>
+<dl><div><dt class="do">my-tailnet</dt><dd class="do">打开菜单</dd></div><div><dt class="do">Tailscale</dt><dd class="do">进入页面</dd></div><div><dt class="do">开始认证</dt><dd class="do">登录</dd></div>
+</dl></div><div>
+<h3>8. 登录 Tailscale</h3>
+<p class="say">在代理列表里打开 <code>my-tailnet</code> 的菜单，进入 Tailscale 页面，点“开始认证”（Start Authentication）并登录。</p></div></li>
+</ol>
+</section>
+<section id="surge">
+<h2>Surge</h2>
+<p class="grey">需要 iOS 5.21 或更高版本。图中只标出要填的内容，位置以 App 为准。</p>
+<ol class="cells">
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>配置</strong><span>示意图</span></div>
+<dl><div><dt>订阅的托管配置</dt><dd>不能直接改</dd></div><div><dt class="do">复制出的本地配置</dt><dd class="do">使用这一份</dd></div>
+</dl></div><div>
+<h3>1. 准备本地配置</h3>
+<p class="say">用的是订阅的托管配置时，先复制成一份本地配置，并切换过去。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>新增代理策略</strong><span>示意图</span></div>
+<dl><div><dt class="do">名称</dt><dd class="do">My Tailnet</dd></div><div><dt class="do">类型</dt><dd class="do">Tailscale</dd></div><div><dt>认证密钥</dt><dd>不填</dd></div>
+</dl></div><div>
+<h3>2. 新增策略</h3>
+<p class="say">新增一个代理策略，类型选 Tailscale。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>Tailscale 策略</strong><span>示意图</span></div>
+<dl><div><dt class="do">登录</dt><dd class="do">和电脑相同的账号</dd></div><div><dt>出口节点</dt><dd>不填</dd></div>
+</dl></div><div>
+<h3>3. 登录 Tailscale</h3>
+<p class="say">在这个策略的编辑页面里完成登录。只粘贴配置文字不会登录。</p></div></li>
+<li class="cell">
+<pre>[Proxy]
+My Tailnet = tailscale, section-name=my-tailnet
+
+[Tailscale my-tailnet]
+interactive-login = true</pre><div>
+<h3>4. 核对配置</h3>
+<p class="say">登录后，Surge 会自动写好类似这样的配置。电脑的地址会自动走 Tailscale，不用加规则。</p></div></li>
+</ol>
+<p><a class="manual" href="https://manual.nssurge.com/policies/tailscale.html">Surge 官方手册</a></p>
+</section>
+<section id="shadowrocket">
+<h2>Shadowrocket</h2>
+<p class="grey">需要 2.2.89 或更高版本。图中只标出要填的内容，位置以 App 为准。</p>
+<ol class="cells">
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>Tailscale 管理后台</strong><span>示意图</span></div>
+<dl><div><dt class="do">Settings</dt><dd class="do">Keys</dd></div><div><dt class="do">Auth keys</dt><dd class="do">Generate auth key</dd></div>
+</dl></div><div>
+<h3>1. 生成认证密钥</h3>
+<p class="say">用电脑打开 <a href="https://login.tailscale.com/admin/settings/keys">Tailscale 管理后台</a>，生成一个认证密钥。它等同于密码，不要发给别人。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>设置里的 Tailscale</strong><span>示意图</span></div>
+<dl><div><dt class="do">启用</dt><dd class="do">开</dd></div><div><dt class="do">认证密钥</dt><dd class="do">粘贴刚才的密钥</dd></div><div><dt>控制服务器 URL</dt><dd>不填</dd></div><div><dt>出口节点</dt><dd>不填</dd></div><div><dt>始终使用 DERP</dt><dd>关</dd></div>
+</dl></div><div>
+<h3>2. 启用 Tailscale</h3>
+<p class="say">在“设置”里找到 Tailscale，粘贴密钥并启用，其他保持默认。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>TUN 旁路路由</strong><span>示意图</span></div>
+<dl><div><dt class="do"><s>100.64.0.0/10</s></dt><dd class="do">删掉这一段</dd></div><div><dt>其他网段</dt><dd>保持不变</dd></div>
+</dl></div><div>
+<h3>3. 修改旁路路由</h3>
+<p class="say">编辑正在用的配置，在“通用”的“TUN 旁路路由”里删掉 <code>100.64.0.0/10</code>。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>规则，放在最前面</strong><span>示意图</span></div>
+<dl><div><dt class="do">类型</dt><dd class="do">IP-CIDR</dd></div><div><dt class="do">地址</dt><dd class="do">100.64.0.0/10</dd></div><div><dt class="do">策略</dt><dd class="do">TAILSCALE</dd></div><div><dt class="do">选项</dt><dd class="do">no-resolve</dd></div>
+</dl></div><div>
+<h3>4. 添加规则</h3>
+<p class="say">先删掉让这个网段直连（DIRECT）的规则，再在最前面加这一条。</p></div></li>
+</ol>
+<div class="card gap">
+<h3>也可以直接粘贴规则</h3>
+<pre>IP-CIDR,100.64.0.0/10,TAILSCALE,no-resolve</pre>
+<p>更新远程配置后，第 3、4 步的改动会丢失，需要重新做一次。</p>
+<p><a href="https://github.com/LOWERTOP/Shadowrocket#tailscale">Shadowrocket 社区手册</a></p></div>
+</section>
+<section id="finish">
+<h2>扫码连接</h2>
+<p class="grey">设置好之后，保持代理 App 开启。</p>
+<div class="stack">
+<div class="card">
+<h3>继续手机端第 5 步</h3>
+<p>用手机相机扫电脑连接页上的二维码，见<a href="/guide/#scan">扫码打开</a>。打不开时，先确认代理 App 里的 Tailscale 已经登录，再看<a href="/guide/#troubleshoot">常见排错</a>。</p></div></div>
+</section>
+</main>
+</div>
+<footer>
+<div class="in foot">
+<div class="about"><div class="logo">phone-remote</div>
+<p>个人开源项目，AGPL-3.0 许可证。与 Anthropic 无关，不是官方的 Remote Control。</p></div>
+<nav aria-label="页脚"><a href="/">首页</a><a href="/guide/">文档</a><a href="https://github.com/leoxia777/phone-remote">GitHub</a></nav>
+</div>
+</footer>
+</body>
+</html>

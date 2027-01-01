@@ -4,174 +4,194 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>phone-remote：用手机接着聊电脑上的 Claude Code</title>
-<meta name="description" content="在手机浏览器里查看电脑上的 Claude Code 会话，发消息、批准操作、收发文件。">
+<title>phone-remote：用手机远程控制电脑上的 Claude</title>
+<meta name="description" content="在手机浏览器里打开 Claude Code 会话，看进度、发消息、批准操作、收发文件。">
 <link rel="canonical" href="https://phone-remote.nexthubx.io/">
-<style>
-:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#5d6761;--line:#dde1dc;--me:#1f5c4a;--on-me:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#a0aba4;--line:#313a35;--me:#2d7a63}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:0 24px}
-.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:center;padding:72px 0 56px}
-h1{font-size:36px;line-height:1.3;margin:0 0 16px;text-wrap:balance}
-h2{font-size:26px;line-height:1.4;margin:0 0 16px}
-h3{font-size:18px;margin:24px 0 6px}
-p{margin:0 0 14px}
-.dim{color:var(--dim)}
-.shots{display:flex;gap:14px}
-.shots img{flex:1;min-width:0;width:50%;height:auto;border:1px solid var(--line);border-radius:18px}
-.shots img+img{margin-top:36px}
-.ask{margin:24px 0 10px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-.ask code{display:block;margin-bottom:12px;font-size:15px;overflow-wrap:anywhere;background:none;padding:0}
-button{font:inherit;font-weight:600;min-height:46px;padding:0 20px;border:0;border-radius:10px;background:var(--me);color:var(--on-me);cursor:pointer}
-:focus-visible{outline:3px solid #9a5a00;outline-offset:2px}
-section{padding:44px 0;border-top:1px solid var(--line)}
-ol,ul{margin:0 0 14px;padding-left:24px}
-li{margin:6px 0}
-.table{overflow-x:auto;margin:0 0 14px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
-th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);min-width:130px}
-th{font-size:15px;color:var(--dim)}
-code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
-details{margin:0 0 10px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-summary{padding:12px 0;font-weight:600;cursor:pointer}
-summary span{font-weight:400;font-size:15px;color:var(--dim);margin-left:6px}
-details code,details pre{background:var(--bg)}
-pre{margin:10px 0;padding:14px 16px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
-a{color:inherit;text-underline-offset:3px}
-footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
-@media (max-width:760px){.hero{grid-template-columns:1fr;gap:36px;padding:40px 0}h1{font-size:27px}h2{font-size:23px}th,td{min-width:0;padding:10px 8px;font-size:15px}}
-</style>
+<link rel="stylesheet" href="/site.css">
+<!-- 字体在后台加载，连不上时用系统字体，不耽误打开页面 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;family=Red+Hat+Mono:wght@500;600&amp;display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
-<div class="wrap">
-<header class="hero">
-  <div>
-    <h1>离开电脑，<br>用手机接着聊 Claude Code</h1>
-    <p>在手机浏览器里打开电脑上的会话：看进度、发消息、批准操作、收发文件。回到电脑，还是同一个会话。</p>
-    <div class="ask"><code id="ask">按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</code><button id="copy">复制，发给 Claude Code</button></div>
-    <p class="dim">Claude 会自己完成安装，已经装好的部分会跳过。你只需要点允许、输密码和扫码。更新时也发这句话。</p>
-  </div>
-  <div class="shots"><img src="list.jpg" width="415" height="898" alt="手机上的会话列表，按置顶、分组和项目归类，子会话收在上级下面"><img src="session.jpg" width="415" height="898" alt="手机上的一个会话，里面有对话和收发的文件"></div>
-</header>
-
-<section>
-  <h2>安装时你要做什么</h2>
-  <ol>
-    <li>把上面那句话发给电脑上的 Claude Code，桌面 App 或终端都行。</li>
-    <li>系统弹窗时点“允许”；需要时输入电脑密码。</li>
-    <li>用手机相机扫电脑上弹出的二维码，再“添加到主屏幕”。</li>
-    <li>退出再打开 Claude，让已经开着的会话也连上。</li>
-  </ol>
-  <p class="dim">支持 macOS 和 Windows，其他系统可以用 Docker。目前只在 macOS 上实际测试过。</p>
-</section>
-
-<section>
-  <h2>能看到哪些会话</h2>
-  <p>默认是这台电脑上所有没归档的会话。桌面 App 和终端的都有时，会分成两栏。</p>
-  <p>层级和桌面 App 的侧栏一样：置顶、自建分组、项目，子会话收在上级会话下面。终端会话只按项目归类。分组和置顶要在电脑上改。</p>
-  <p>输入框里显示会话用的模型和强度。桌面 App 的会话开着时，点它就能切换，只影响这个会话，不改默认值。App 里显示的不会跟着变。终端会话只能看。</p>
-  <div class="table"><table>
-    <tr><th></th><th>会话开着</th><th>会话没开着</th></tr>
-    <tr><td>桌面 App</td><td>查看、发消息、批准、收发文件</td><td>查看历史；发消息会让电脑自动打开它</td></tr>
-    <tr><td>终端</td><td>查看、发消息、批准、收发文件</td><td>只能查看历史，要先在电脑上打开</td></tr>
-  </table></div>
-</section>
-
-<section id="files">
-  <h2>文件怎么传</h2>
-  <div class="table"><table>
-    <tr><th>方向</th><th>怎么做</th><th>文件在哪里</th></tr>
-    <tr><td>手机到电脑</td><td>在会话里点输入框的“+”，选好后和消息一起发送</td><td>这个会话的临时文件夹，Claude 能直接读</td></tr>
-    <tr><td>电脑到手机</td><td>在会话里说“把某某文件发到我手机”</td><td>会话里出现文件，点开预览或下载</td></tr>
-  </table></div>
-  <h3>规则</h3>
-  <ul>
-    <li>文件只出现在当前会话里，不会混到别的会话。</li>
-    <li>手机不能浏览电脑上的文件夹，只能收到 Claude 发来的文件。</li>
-    <li>Claude 往手机发文件前，会按你的权限设置征求同意。</li>
-    <li>单个文件最大 200 MB。</li>
-    <li>传输用的副本保留 7 天后自动删除，原文件不受影响。要长期保留手机传来的文件，请让 Claude 把它移到项目里。</li>
-  </ul>
-</section>
-
-<section>
-  <h2>外出时怎么连</h2>
-  <p>在家连同一个 Wi-Fi 就能用。外出时，需要一个组网工具让手机访问到电脑。phone-remote 不绑定具体哪一个，已经在用的可以直接用。</p>
-  <div class="table"><table>
-    <tr><th>你的手机</th><th>建议</th></tr>
-    <tr><td>安卓</td><td>电脑和手机都用 Tailscale，手机从<a href="https://pkgs.tailscale.com/stable/#android">官方下载页</a>装 APK</td></tr>
-    <tr><td>iPhone，有海外区 Apple 账户</td><td>电脑和手机都用 Tailscale</td></tr>
-    <tr><td>iPhone，只有中国大陆区账户</td><td>电脑和手机都用贝锐蒲公英、节点小宝等国内能下载的工具</td></tr>
-    <tr><td>要一直开着代理</td><td>电脑用 Tailscale，手机用代理 App 内置的 Tailscale</td></tr>
-  </table></div>
-  <p class="dim">手机和电脑必须用同一种组网工具。不要把端口直接映射到公网。</p>
-  <h3 id="proxy">手机要一直开代理</h3>
-  <p>手机同一时间只能开一个 VPN，另装 Tailscale 会让代理断开。下面三个 App 都能自己连 Tailscale，代理照常可用。设置好后，扫连接页上的“外出”二维码。</p>
-  <details open><summary>Stash <span>3.6 或更高版本，已实测</span></summary>
-  <ol>
-    <li>在电脑上把下面的内容存成 <code>phone-remote.stoverride</code>，传到手机，用 Stash 打开并导入。也可以让 Claude 帮你生成这个文件。
-<pre>name: 连回电脑
-desc: 通过 Tailscale 访问家里的电脑
-proxies:
-  - name: my-tailnet
-    type: tailscale
-    hostname: my-phone</pre></li>
-    <li>在覆写（Override）页面启用它，重新启动 Stash。</li>
-    <li>在代理列表里打开 <code>my-tailnet</code> 的菜单，进入 Tailscale 页面，用和电脑相同的账号登录。</li>
-  </ol></details>
-  <details><summary>Surge <span>iOS 5.21 或更高版本，按官方手册整理</span></summary>
-  <ol>
-    <li>用的是订阅来的托管配置时，先复制成一份本地配置，才能修改。</li>
-    <li>新增一个代理策略，类型选 Tailscale。</li>
-    <li>在它的编辑页面里登录，用和电脑相同的账号。</li>
-  </ol>
-  <p>不用写规则，电脑的地址会自动走 Tailscale。详见 <a href="https://manual.nssurge.com/policies/tailscale.html">Surge 手册</a>。</p></details>
-  <details><summary>Shadowrocket <span>2.2.89 或更高版本，按社区手册整理</span></summary>
-  <ol>
-    <li>在“设置”里打开 Tailscale，启用它，用和电脑相同的账号登录。</li>
-    <li>编辑正在用的配置，在“通用”的“TUN 旁路路由”里删掉 <code>100.64.0.0/10</code>。不删的话，能看到电脑但打不开页面。</li>
-    <li>在规则最前面加一条，原来让这个网段直连的规则要删掉：
-<pre>IP-CIDR,100.64.0.0/10,TAILSCALE,no-resolve</pre></li>
-  </ol>
-  <p>更新远程配置会冲掉第 2、3 步，要重新改一次。详见 <a href="https://github.com/LOWERTOP/Shadowrocket#tailscale">社区手册</a>。</p></details>
-  <p class="dim">Surge 和 Shadowrocket 还没有实测，界面名称可能略有出入。不要把 Tailscale 选成上网用的节点。</p>
-  <h3>想用 HTTPS</h3>
-  <p>可选，只适用于 Tailscale。外出网址虽然是 <code>http</code>，但 Tailscale 已经全程加密。想去掉浏览器的“不安全”提示，可以让 Claude 按安装说明开启 Tailscale 的正式证书，手机不用安装任何东西。电脑名和网络名会出现在公开的证书记录里，别人能看到，但访问不了。</p>
-  <h3>连得上但很慢</h3>
-  <p>多半是手机和电脑没能直连，数据在绕道中转。可以试试：手机用自己的流量，不接别人的热点；在家里的路由器和光猫上打开 IPv6。</p>
-</section>
-
-<section>
-  <h2>换手机，或者链接失效</h2>
-  <ol>
-    <li>新手机先连上家里的 Wi-Fi，或装好同一个组网工具。</li>
-    <li>在浏览器打开电脑的地址，例如 <code>http://100.64.0.5:18787</code>。</li>
-    <li>输入连接码。</li>
-  </ol>
-  <p>连接码在电脑的连接页上。人在外面时看不到它，所以安装后请马上记到密码管理器里。</p>
-  <p>手机丢了，让 Claude 运行 <code>install.py reset</code>，旧手机立刻失效。</p>
-</section>
-
-<section>
-  <h2>安装前请知道</h2>
-  <ul>
-    <li>拿到二维码或连接码的人，能看你的会话、替你发消息和批准操作。</li>
-    <li>phone-remote 没有自己的服务器，会话内容从你的电脑直接发给手机。外出时如果组网工具没能直连，会经它的服务器转发，是否加密以该工具的说明为准，Tailscale 全程加密。在家用的是不加密的 HTTP，请只在信得过的网络里用。</li>
-    <li>电脑睡眠或关机后，手机上连不上。</li>
-    <li>Claude 提问题或请你确认计划时，仍要回电脑处理。</li>
-    <li>这是个人项目，与 Anthropic 无关。</li>
-  </ul>
-</section>
-
-<footer>源代码在 <a href="https://github.com/leoxia777/phone-remote">GitHub</a>，以 AGPL-3.0 许可证开源：发布修改版，或用它对外提供服务，也必须公开源代码。</footer>
+<header class="top">
+<div class="in bar">
+<a class="logo" href="/">phone-remote</a>
+<nav class="menu" aria-label="主导航"><a href="/" aria-current="page">首页</a><a href="/guide/">文档</a><a href="https://github.com/leoxia777/phone-remote">GitHub</a></nav>
+<a class="cta" href="/guide/">快速开始</a>
 </div>
+</header>
+<main>
+<section aria-label="简介">
+<div class="in pad center">
+<h1><span class="keep">用手机远程控制</span><br><span class="keep">电脑上的 Claude</span></h1>
+<p class="lead"><span class="keep">在手机浏览器里打开 Claude Code 会话，</span><span class="keep">看进度、发消息、批准操作、收发文件。</span></p>
+<div class="acts"><a class="main-act" href="/guide/">快速开始</a><a class="side-act" href="#network">了解原理</a></div>
+<p class="hint"><span class="keep">电脑支持 macOS 和 Windows，</span><span class="keep">手机用浏览器就能打开</span></p>
+</div>
+</section>
+
+<section class="green" id="network">
+<div class="in pad">
+<h2>手机怎么连到电脑</h2>
+<p class="sub"><span class="keep">两台设备都装上 Tailscale，</span><span class="keep">人在哪里，手机都能连回电脑。</span></p>
+<div class="net" role="group" aria-label="组网架构：手机经 Tailscale 连到电脑上的本地服务，再经 Claude 插件到 Claude 会话">
+<div class="phone"><strong class="big">手机</strong><span class="small">用浏览器<br>扫码打开</span></div>
+<div class="lanes"><div class="lane"><div class="center"><strong class="big">Tailscale</strong><div class="note">端到端加密的私有网络</div></div><div class="wire" aria-hidden="true"></div></div></div>
+<div class="computer"><strong class="big">你的电脑</strong>
+<div class="pc"><div class="part on"><strong>本地服务</strong><span>核对密钥，在手机和会话之间传递消息</span></div><span class="hop" aria-hidden="true"></span><div class="part"><strong>Claude 插件</strong><span>把消息交给会话，把进度传回手机</span></div><span class="hop" aria-hidden="true"></span><div class="part"><strong>Claude 会话</strong><span>在桌面 App 或终端里运行</span></div></div></div>
+</div>
+<div class="g3 facts"><div>
+<h3>不用公网 IP</h3>
+<p class="note">Tailscale 给电脑一个私有地址，只有你的设备能访问，端口不用开放到公网。</p></div><div>
+<h3>数据不经过我们</h3>
+<p class="note">phone-remote 没有服务器。两台设备无法直连时，由 Tailscale 中转，内容仍然全程加密。</p></div><div>
+<h3>会话一直在电脑上</h3>
+<p class="note">Claude 在电脑上运行，代码和文件不用搬。手机断开，任务照样继续。</p></div></div>
+</div>
+</section>
+
+<section id="control">
+<div class="in pad">
+<h2>怎么远程控制</h2>
+<p class="sub grey"><span class="keep">手机和电脑打开的是同一个会话。</span><span class="keep">点手机上的“同意”试试，电脑会跟着变。</span></p>
+<div class="sync" role="group" aria-label="演示：同一个会话在电脑和手机上">
+<div class="d frame" aria-hidden="true"></div>
+<div class="p frame" aria-hidden="true"></div>
+
+<div class="d r1"><strong>设备固件：按键没有反应</strong><span>电脑</span></div>
+<div class="w r1" aria-hidden="true"></div>
+<div class="p r1"><strong>设备固件：按键没有反应</strong><span>手机</span></div>
+
+<div class="d r2">› 按键没有反应，查一下</div>
+<div class="w r2" aria-hidden="true"></div>
+<div class="p r2"><span class="bubble">按键没有反应，查一下</span></div>
+
+<div class="d r3">Read：main/keys.c</div>
+<div class="w r3" aria-hidden="true"></div>
+<div class="p r3">Read：main/keys.c</div>
+
+<div class="d r4">找到了：引脚写反了，已经改好。现在重新烧录。</div>
+<div class="w r4" aria-hidden="true"></div>
+<div class="p r4"><span class="bubble">找到了：引脚写反了，已经改好。现在重新烧录。</span></div>
+
+<div class="d r5"><span>Bash：make flash</span><strong id="desk-status" class="wait">等你批准</strong></div>
+<div class="w r5" aria-hidden="true"></div>
+<div class="p r5">
+<div id="asking" class="asking">
+<div><code>make flash</code><strong>等你批准</strong></div>
+<div><button type="button" id="deny">拒绝</button><button type="button" id="allow">同意</button></div>
+</div>
+<div id="answered" role="status"></div>
+</div>
+
+<div class="d r6" id="desk-result"></div>
+<div class="w r6" id="last-wire" aria-hidden="true" hidden></div>
+<div class="p r6"><span class="bubble" id="phone-result" hidden></span><button type="button" id="again" hidden>重来</button></div>
+
+<div class="d r7">在电脑上接着输入</div>
+<div class="w r7" aria-hidden="true"></div>
+<div class="p r7"><div class="box">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#0D1210" stroke-width="2"><path d="M9 2v14M2 9h14"/></svg>
+<span>Opus 5.6，强度高</span>
+<span class="send" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M9 16V3M3.5 8.5 9 3l5.5 5.5"/></svg></span>
+</div></div>
+</div>
+
+<div class="g4 skills">
+<div class="skill">
+<h3>看进度</h3>
+<p class="say">Claude 的回复和每一步操作，实时显示在手机上。</p></div>
+<div class="skill">
+<h3>发消息</h3>
+<p class="say">在手机上输入，直接进入电脑上的会话。</p></div>
+<div class="skill">
+<h3>批准操作</h3>
+<p class="say">点“同意”或“拒绝”。手机没有回应时，在电脑上确认。</p></div>
+<div class="skill">
+<h3>收发文件</h3>
+<p class="say">把照片和文档传给 Claude，也能让它把文件发到手机。</p></div></div>
+</div>
+</section>
+
+<section class="pale" id="start">
+<div class="in pad">
+<h2>三步开始</h2>
+<p class="sub near grey">前两步在电脑上做，最后一步在手机上做。</p>
+<div class="ask">
+<p id="ask">按照 https://github.com/leoxia777/phone-remote/blob/main/INSTALL.md 的说明，帮我装好 phone-remote</p>
+<button type="button" id="copy">复制</button>
+</div>
+<ol class="g3 steps">
+<li class="step">
+<h3>1. 电脑：装 Tailscale</h3>
+<p class="say">安装后登录账号，手机靠它连到这台电脑。</p></li>
+<li class="step">
+<h3>2. 电脑：发给 Claude</h3>
+<p class="say">把上面这句话发给 Claude Code，让它装好 phone-remote，再重新打开 Claude。</p></li>
+<li class="step">
+<h3>3. 手机：扫码</h3>
+<p class="say">手机连上 Tailscale，登录同一个账号，再用相机扫电脑上显示的二维码。</p></li>
+</ol>
+<p class="more"><a href="/guide/">阅读完整文档</a></p>
+</div>
+</section>
+
+<section id="faq">
+<div class="in pad">
+<h2>常见问题</h2>
+<div class="faq">
+<details open><summary>支持哪些 AI 工具？</summary>
+<p>目前支持 Claude Code，包括桌面 App 和终端。</p></details>
+<details><summary>为什么要装 Tailscale？</summary>
+<p>它让手机在外面也能安全地连回电脑，不需要公网 IP，也不用改路由器。</p></details>
+<details><summary>手机一直开着代理怎么办？</summary>
+<p>iPhone 上不要装 Tailscale App，改用 Stash、Surge 或 Shadowrocket 里内置的 Tailscale，就能和代理同时用。电脑上仍然要装 Tailscale。<a href="/guide/proxy/">查看设置方法</a></p></details>
+<details><summary>电脑睡眠后还能用吗？</summary>
+<p>不能。电脑要开机、联网，并且不能睡眠。</p></details>
+<details><summary>手机丢了怎么办？</summary>
+<p>在电脑上对 Claude 说“运行 phone-remote 的 install.py reset”。所有手机会立刻失效，还在用的手机要重新扫码。</p></details>
+<details><summary>有哪些事只能在电脑上做？</summary>
+<p>Claude 向你提问，或请你确认计划时，需要回电脑处理。</p></details>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<div class="in foot">
+<div class="about"><div class="logo">phone-remote</div>
+<p>个人开源项目，AGPL-3.0 许可证。与 Anthropic 无关，不是官方的 Remote Control。</p></div>
+<nav aria-label="页脚"><a href="/">首页</a><a href="/guide/">文档</a><a href="https://github.com/leoxia777/phone-remote">GitHub</a></nav>
+</div>
+</footer>
 <script>
-document.getElementById('copy').onclick = async e => {
-  const text = document.getElementById('ask'), button = e.currentTarget
-  try { await navigator.clipboard.writeText(text.textContent); button.textContent = '已复制' }
-  catch { getSelection().selectAllChildren(text); button.textContent = '已选中，请手动复制' }
+const $ = id => document.getElementById(id)
+
+// 演示：在手机上同意或拒绝，电脑那边跟着变
+const ANSWERS = {
+  allow: ['手机上已同意', 'Bash：你在手机上同意了', '烧录完成，按键正常。'],
+  deny: ['手机上已拒绝', 'Bash：你在手机上拒绝了', '好，先不烧录。'],
+}
+function show(answer) {
+  const [desk, phone, result] = ANSWERS[answer] || ['等你批准', '', '']
+  $('desk-status').textContent = desk
+  $('desk-status').classList.toggle('wait', !answer)
+  $('asking').hidden = Boolean(answer)
+  $('answered').textContent = phone
+  $('desk-result').textContent = $('phone-result').textContent = result
+  for (const id of ['last-wire', 'phone-result', 'again']) $(id).hidden = !answer
+  $(answer ? 'again' : 'allow').focus({ preventScroll: true })
+}
+$('allow').onclick = () => show('allow')
+$('deny').onclick = () => show('deny')
+$('again').onclick = () => show(null)
+
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('ask').textContent)
+    $('copy').textContent = '已复制'
+  } catch {
+    getSelection().selectAllChildren($('ask'))
+    $('copy').textContent = '已选中，请复制'
+  }
 }
 </script>
 </body>

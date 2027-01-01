@@ -24,14 +24,14 @@ git clone https://github.com/leoxia777/phone-remote.git ~/.phone-remote/app
 python3 ~/.phone-remote/app/install.py
 ```
 
-Windows 把 `python3` 换成 `py`。装完用手机扫电脑上打开的二维码，再退出并重新打开 Claude。
+Windows 把 `python3` 换成 `py`。装完再按下面的[连接手机](#连接手机)扫码，然后退出并重新打开 Claude。
 
 | 命令 | 作用 |
 |---|---|
 | `install.py` | 安装或更新 |
 | `install.py status` | 检查服务、会话和 mod |
 | `install.py connect` | 再次打开手机连接页 |
-| `install.py away 地址` | 填上组网工具给电脑的地址，外出时用 |
+| `install.py away 地址` | 填上电脑的 Tailscale 地址 |
 | `install.py reset` | 换掉密钥和连接码，所有手机要重新连 |
 | `install.py uninstall` | 移除 mod 和本地服务 |
 
@@ -45,7 +45,7 @@ Windows 把 `python3` 换成 `py`。装完用手机扫电脑上打开的二维�
 cp .env.example .env
 ```
 
-按说明填好 `.env`，然后：
+按说明填好 `.env`，包括电脑的 Tailscale 地址，然后：
 
 ```bash
 docker compose up -d --build
@@ -77,20 +77,27 @@ python3 server/mod.py install
 - 单个文件最大 200 MB，副本 7 天后自动删除；要长期保留，请让 Claude 移到项目里。
 - 手机不能浏览电脑上的文件夹。
 
-## 外出和换手机
+## 连接手机
 
-phone-remote 不绑定组网工具，手机能访问到电脑的 18787 端口就行，比如 Tailscale、ZeroTier、贝锐蒲公英。用 `install.py away` 填上地址，连接页就会多一个外出用的二维码。
+手机和电脑靠 [Tailscale](https://pkgs.tailscale.com/stable/) 连接，在哪里都用同一个地址。
 
-手机要一直开代理时，不要另装 Tailscale，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
+1. 电脑：装上 Tailscale 并登录。
+2. 电脑：查到 `100.` 开头的 Tailscale 地址，运行 `install.py away 地址`，会打开连接页。
+3. 手机：装上 Tailscale，登录和电脑相同的账号。
+4. 手机：用相机扫电脑连接页上的二维码，在浏览器里打开。
 
-用 Tailscale 时，可以选择开启手机直接信任的 HTTPS 证书，做法见 [INSTALL.md](INSTALL.md#想用-https可选)。
+`tailscale.com` 打不开时不影响使用：下载用 [pkgs.tailscale.com/stable](https://pkgs.tailscale.com/stable/)，管理设备用 [login.tailscale.com/admin](https://login.tailscale.com/admin/machines)，这两个通常能直连。
 
-换手机或链接失效时，在浏览器打开 `http://电脑地址:18787`，输入连接码。连接码在连接页上，请提前记到密码管理器里。
+- iPhone 用的是中国大陆区账户：App Store 里没有 Tailscale，先换其他地区的账户下载，再换回来，做法见 [INSTALL.md](INSTALL.md#在手机上装-tailscale)。
+- iPhone 要一直开代理：不要装 Tailscale App，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
+- 可以选择开启手机直接信任的 HTTPS 证书，做法见 [INSTALL.md](INSTALL.md#想用-https可选)。
+
+换手机或链接失效时，在浏览器打开 `http://电脑的 Tailscale 地址:18787`，输入连接码。连接码在连接页上，请提前记到密码管理器里。
 
 ## 安全须知
 
-- 拿到手机链接或连接码的人，能读所有会话、发消息、批准命令。请像密码一样保管。手机丢了就运行 `install.py reset`。
-- 用的是没有加密的 HTTP，只适合可信的局域网，或本身加密的组网工具。**不要把端口直接暴露到公网。**
+- 拿到手机链接或连接码的人，能读所有会话、发消息、批准命令。请像密码一样保管。手机丢了就运行 `install.py reset`，所有手机都要重新连接。
+- 本地服务用的是 HTTP，由 Tailscale 负责加密。同一局域网里的设备也能访问到这个端口，要有密钥才能进，但那条路没有加密，所以只用 Tailscale 地址打开。**不要把端口直接暴露到公网。**
 - mod 没有沙箱，以你的用户权限运行。
 - 会话里的文件地址带有猜不到的编号，拿到完整地址的人不用登录也能下载，直到副本被删除。
 
@@ -101,8 +108,7 @@ phone-remote 不绑定组网工具，手机能访问到电脑的 18787 端口就
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `port` | `18787` | 本地服务的端口，改完要重启服务 |
-| `host` | 自动查找 | 写进手机链接的电脑地址，自动查到的不对时再填 |
-| `awayHost` | 无 | 外出时用的电脑地址，或完整的 HTTPS 网址，由 `install.py away` 填写 |
+| `awayHost` | 无 | 电脑的 Tailscale 地址，或完整的 HTTPS 网址，由 `install.py away` 填写 |
 | `asUser` | `false` | 设为 `true` 时，手机消息按你本人的话转达给 Claude，不再注明来自插件。权限确认不受影响 |
 
 环境变量 `PHONE_REMOTE_HOME` 可以换掉 `~/.phone-remote` 这个位置，服务和 Claude Code 两边都要设。
@@ -130,7 +136,7 @@ claude plugin test plugin
 |---|---|
 | `server/` | 本地服务和手机页面，只用 Python 标准库 |
 | `plugin/` | Claude Code 里的 mod，负责上报会话、提交消息、收发文件和转发批准请求 |
-| `docs/` | 官网，一个静态页面 |
+| `docs/` | 官网，静态页面，不用构建 |
 
 ## 许可证
 

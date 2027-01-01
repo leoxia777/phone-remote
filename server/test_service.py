@@ -40,30 +40,29 @@ class T(unittest.TestCase):
             service.uninstall()
             self.assertFalse(os.path.exists(service.STAMP))
 
-    def test_link_follows_the_address(self):
+    def test_docker_gives_the_address_by_environment(self):
         with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': tempfile.mkdtemp()}):
             import server
             path = os.path.join(server.HOME, 'phone-link.txt')
             for host in ('10.0.0.1', '10.0.0.2'):
-                with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': host}):
+                with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': host}), mock.patch.object(server, 'config', dict):
                     server.write_links()
                 with open(path) as f:
                     self.assertTrue(f.read().startswith(f'http://{host}:'))
 
-    def test_away_address_can_be_https(self):
+    def test_address_can_be_https(self):
         home = tempfile.mkdtemp()
-        with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': home, 'PHONE_REMOTE_HOST': '10.0.0.1'}):
+        with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': home}):
             import server
         import install
         with mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), show_page=lambda: None), \
-                mock.patch.object(install.service, 'install'), mock.patch.object(server, 'HOME', home), \
-                mock.patch.dict(os.environ, {'PHONE_REMOTE_HOST': '10.0.0.1'}):
+                mock.patch.object(install.service, 'install'), mock.patch.object(server, 'HOME', home):
             for given, want in (('https://my-mac.example.ts.net/', 'https://my-mac.example.ts.net/#'),
                                 ('https://a.example:8443', 'https://a.example:8443/#'), ('100.64.0.5', f'http://100.64.0.5:{server.PORT}/#')):
                 install.away(given)
                 server.write_links()
                 with open(os.path.join(home, 'phone-link.txt')) as f:
-                    self.assertEqual(f.read().split('\n')[1], want + server.PHONE_KEY)
+                    self.assertEqual(f.read(), want + server.PHONE_KEY + '\n')
             for bad in ('http://100.64.0.5', 'https://a.example/path', 'https://a b', 'javascript:alert(1)', 'https://a.example/"><b>'):
                 with self.assertRaises(SystemExit):
                     install.away(bad)

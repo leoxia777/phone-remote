@@ -145,7 +145,7 @@ $('keep-open').href = isApple ? 'x-safari-' + FULL : `intent://${location.host}/
 $('keep-copy').onclick = () => {
   const box = el('textarea'); box.value = FULL; box.style.position = 'fixed'; box.style.opacity = '0'
   document.body.append(box); box.select(); box.setSelectionRange(0, FULL.length)
-  const isDone = document.execCommand('copy'); box.remove()   // 局域网是 http，新的剪贴板接口用不了
+  const isDone = document.execCommand('copy'); box.remove()   // http 网址下，新的剪贴板接口用不了
   $('keep-copy').textContent = isDone ? '已复制，去浏览器粘贴' : '没能复制'
 }
 $('keep-done').onclick = () => { isKept = true; localStorage.setItem('kept', '1'); render() }
