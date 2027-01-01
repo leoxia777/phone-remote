@@ -77,13 +77,20 @@ button{font:inherit;font-weight:600;min-height:46px;border-radius:10px;border:1p
 button:disabled,textarea:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--warn);outline-offset:-2px}
 #closed{margin:0;padding:14px 16px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--dim);font-size:15px}
-#form{display:flex;flex-wrap:wrap;gap:10px;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
-#attach{padding:0 12px}
-#picked{flex-basis:100%;display:flex;flex-direction:column;gap:6px;font-size:14px}
+#form{margin:10px 12px max(12px,env(safe-area-inset-bottom));padding:6px;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+#form:focus-within{border-color:var(--me)}
+#bar{display:flex;align-items:center;gap:8px}
+#bar button{display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%}
+#bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#attach{background:none;color:var(--dim)}
+#model{flex:1;min-width:0;text-align:right;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#picked{display:flex;flex-direction:column;gap:2px;padding:2px 4px 2px 10px;font-size:14px;border-bottom:1px solid var(--line)}
 #picked div{display:flex;align-items:center;gap:10px}
 #picked span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #picked button{min-height:44px;padding:0 12px;font-weight:400}
-textarea{flex:1;min-width:0;font:inherit;min-height:46px;max-height:140px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:none}
+#picked button{border:0;background:none;color:var(--dim)}
+textarea{display:block;width:100%;font:inherit;max-height:140px;padding:9px 10px 4px;border:0;background:none;color:var(--ink);resize:none}
+#text:focus-visible{outline:0}
 </style>
 </head>
 <body>
@@ -96,7 +103,7 @@ textarea{flex:1;min-width:0;font:inherit;min-height:46px;max-height:140px;paddin
 <button id="others" hidden></button>
 <section id="asks" aria-label="等待批准"></section>
 <p id="closed" hidden>这个会话没开着，只能看。在电脑上打开它，就能从手机发消息。</p>
-<form id="form" hidden><div id="picked" hidden></div><button type="button" id="attach">附件</button><input type="file" id="files" multiple hidden><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><button class="yes" id="send">发送</button></form>
+<form id="form" hidden><div id="picked" hidden></div><textarea id="text" rows="1" aria-label="消息" placeholder="发消息给 Claude"></textarea><input type="file" id="files" multiple hidden><div id="bar"><button type="button" id="attach" aria-label="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span id="model"></span><button class="yes" id="send" aria-label="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></form>
 <script>
 const $ = id => document.getElementById(id)
 // 记住密钥：以后不带 # 打开、刷新或从书签进来都不用再扫码
@@ -134,6 +141,12 @@ const call = (path, body, more) => fetch(path, { method: body ? 'POST' : 'GET', 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n }
 const setText = (n, text) => { if (n.textContent !== text) n.textContent = text }
 const short = text => text.length > 7 ? text.slice(0, 6) + '…' : text
+const EFFORT = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
+// claude-opus-5-6 显示成 Opus 5.6；认不出的原样显示
+const modelName = id => {
+  const [, name, version] = id.match(/^claude-([a-z]+)-(\d{1,2}(?:-\d{1,2})?)(?!\d)/) || []
+  return name ? `${name[0].toUpperCase()}${name.slice(1)} ${version.replace('-', '.')}` : id
+}
 const ago = t => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? '刚刚' : m < 60 ? `${Math.floor(m)} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(t * 1000).toLocaleDateString('zh-CN') }
 const size = n => n < 1024 ? `${n} 字节` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`
 const status = s => !s.online ? ago(s.at) : s.asks ? '等你批准' : s.state === 'waiting' ? '等你回电脑处理' : s.state === 'busy' ? '进行中' : '空闲'
@@ -280,12 +293,13 @@ function render() {
   setText($('state'), link || (s && !got.has(open) ? '正在读取…' : s ? status(s) : asking ? `${asking} 个等你批准` : ''))
   $('text').placeholder = s ? `发给「${short(s.title)}」` : ''   // 全名在页面顶上
   $('form').hidden = !s?.can_send
+  setText($('model'), s?.model ? `${modelName(s.model)}${s.effort ? `，强度${EFFORT[s.effort] || s.effort}` : ''}` : '')
   $('closed').hidden = !s || s.can_send
   // 固定在屏幕底部，收起的分组里有也看得到；放在列表外面，出现时不会把列表推走
   const waiting = sessions.filter(x => x.id !== open && x.online && x.asks)
   $('others').hidden = !waiting.length
   setText($('others'), waiting.length === 1 ? `「${short(waiting[0].title)}」等你批准` : `${inside ? '另有 ' : ''}${waiting.length} 个会话等你批准，看第一个`)
-  if (inside) { $('empty').hidden = true; $('text').disabled = $('send').disabled = $('attach').disabled = isSending; renderLog() }
+  if (inside) { $('empty').hidden = true; $('text').disabled = $('attach').disabled = isSending; fit(); renderLog() }
   else { $('asks').replaceChildren(); renderList() }
 }
 function show(sid) {
@@ -339,6 +353,16 @@ $('others').onclick = () => {
   open ? history.replaceState({ sid: s.id }, '') : history.pushState({ sid: s.id }, '')
   show(s.id)
 }
+// 输入框随内容变高；没东西可发时，发送图标是灰的
+function fit() {
+  const t = $('text'), main = $('main'), isAtEnd = main.scrollHeight - main.scrollTop - main.clientHeight < 90
+  $('send').disabled = isSending || (!t.value.trim() && !picked.length)
+  t.style.height = 'auto'
+  if (t.scrollHeight) t.style.height = `${t.scrollHeight}px`
+  t.style.overflowY = t.scrollHeight > 140 ? 'auto' : 'hidden'   // 140 和样式里的最大高度一致
+  if (open && isAtEnd) main.scrollTop = main.scrollHeight   // 输入框变高时不盖住最后一条
+}
+$('text').oninput = fit
 function drawPicked() {
   $('picked').hidden = !picked.length
   $('picked').replaceChildren(...picked.map(f => {
@@ -347,6 +371,7 @@ function drawPicked() {
     b.onclick = () => { picked = picked.filter(x => x !== f); drawPicked() }
     row.append(el('span', '', `${f.name}，${size(f.size)}`), b); return row
   }))
+  fit()
 }
 $('attach').onclick = () => $('files').click()
 $('files').onchange = () => { picked.push(...$('files').files); $('files').value = ''; drawPicked() }

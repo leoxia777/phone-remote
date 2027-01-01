@@ -249,6 +249,7 @@ class Hub:
         return {
             'id': sid, 'title': row.get('title') or folder or '未命名会话',
             'project': project, 'pinned': row.get('pinned', False), 'group': row.get('group', ''), 'parent': row.get('parent', ''),
+            'model': row.get('model', ''), 'effort': row.get('effort', ''),
             'source': row.get('source') or s.get('source'), 'online': is_online,
             'state': s.get('state', 'idle') if is_online else 'idle',
             'at': max(s.get('at', 0), row.get('at', 0)), 'can_send': is_online or can_wake(row),

@@ -179,6 +179,17 @@ class T(unittest.TestCase):
         self.assertEqual(got['scratch'][3], '')
         self.assertIn('loop1', got)  # 互相指着也不会卡住
 
+    def test_model_is_shown(self):
+        app_session('app1', model='claude-opus-5-6', effort='high')
+        reply = said('assistant', '好')
+        reply['message']['model'] = 'claude-haiku-5-5-20260101'
+        error = said('assistant', '出错了')
+        error['message']['model'] = '<synthetic>'
+        write('projects/p/term1.jsonl', said('user', '问'), reply, error)
+        server.hub.library.scan()
+        got = {s['id']: (s['model'], s['effort']) for s in feed()['sessions']}
+        self.assertEqual((got['app1'], got['term1']), (('claude-opus-5-6', 'high'), ('claude-haiku-5-5-20260101', '')))
+
     def test_unknown_sidebar_format_keeps_the_list(self):
         app_session('app1')
         with open(library.APP_CONFIG, 'w') as f:

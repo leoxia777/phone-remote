@@ -146,7 +146,8 @@ class Library:
                             'project': project_of(d.get('originCwd') or d.get('cwd') or ''),
                             'pinned': bool(d.get('isStarred')), 'group': member.get(d.get('sessionId'), ''),
                             'parent_local': (d.get('spawnedFrom') or {}).get('sessionId') or '',
-                            'side': bool((d.get('spawnedFrom') or {}).get('btw'))}
+                            'side': bool((d.get('spawnedFrom') or {}).get('btw')),
+                            'model': str(d.get('model') or ''), 'effort': str(d.get('effort') or '')}
                 by_local[app[sid]['local']] = app[sid]
             except (OSError, ValueError, KeyError, TypeError):
                 pass
@@ -195,18 +196,22 @@ class Library:
                     self.details[path] = (at, *self.detail(path))
             except OSError:
                 continue
-            _, title, cwd = self.details[path]
+            _, title, cwd, model = self.details[path]
             rows.append({'id': sid, 'source': 'cli', 'title': title, 'cwd': cwd, 'at': at, 'local': '',
-                         'project': project_of(cwd), 'pinned': False, 'group': '', 'parent': '', 'side': False})
+                         'project': project_of(cwd), 'pinned': False, 'group': '', 'parent': '', 'side': False,
+                         'model': model, 'effort': ''})
         return rows
 
     @staticmethod
     def detail(path):
-        title = first = cwd = ''
+        title = first = cwd = model = ''
         for part in edge(path):
             for row in rows_of(part):
                 title = row.get('customTitle') or row.get('aiTitle') or title
                 cwd = cwd or row.get('cwd') or ''
+                if row.get('type') == 'assistant' and not row.get('isSidechain'):
+                    used = str((row.get('message') or {}).get('model') or '')
+                    model = used if used.startswith('claude-') else model  # 报错时写的是 <synthetic>
                 if not first:
                     first = next((i['text'] for i in items_of(row) if i['kind'] == 'user'), '')
-        return title or first.split('\n')[0][:40], cwd
+        return title or first.split('\n')[0][:40], cwd, model
