@@ -147,6 +147,46 @@ class T(unittest.TestCase):
             'app1': ('app', '标题 app1', False, True),
             'term1': ('cli', '修一下登录', False, False), 'term2': ('cli', '起好的名字', False, False)})
 
+    def test_sidebar_levels(self):
+        app_session('top', isStarred=True)
+        app_session('kid', spawnedFrom={'sessionId': 'local_top'})
+        app_session('grandkid', spawnedFrom={'sessionId': 'local_kid'}, originCwd='/x/other')
+        app_session('filed', spawnedFrom={'sessionId': 'local_top'})
+        app_session('side', spawnedFrom={'sessionId': 'local_top', 'btw': True})
+        app_session('orphan', spawnedFrom={'sessionId': 'local_old'}, cwd='/x/work/.claude/worktrees/w1')
+        app_session('old', isArchived=True)
+        app_session('loop1', spawnedFrom={'sessionId': 'local_loop2'})
+        app_session('loop2', spawnedFrom={'sessionId': 'local_loop1'})
+        app_session('scratch', cwd='/y/Claude/scratch-workspaces/a/scratch-1')
+        prefs = {'dframe-code-sections': {'acc': {'sections': [
+                     {'id': 'g2', 'kind': 'manual', 'name': '乙', 'order': 3}, {'id': 'g1', 'kind': 'manual', 'name': '甲', 'order': 2},
+                     {'id': 'pinned', 'kind': 'pinned', 'name': '', 'order': 0}]}},
+                 'dframe-group-scopes': {'acc': {'groups': [{'id': 'g1', 'name': '甲'}], 'assignments': {'code:local_filed': 'g1', 'code:local_kid': 'gone'}}}}
+        with open(library.APP_CONFIG, 'w') as f:
+            json.dump({'mcpServers': {'x': {'env': {'TOKEN': 'secret-1'}}}, 'preferences': {'epitaxyPrefs': prefs}}, f)
+        self.addCleanup(os.remove, library.APP_CONFIG)
+        server.hub.library.scan()
+        raw = phone('/feed')[1]
+        self.assertNotIn('secret-1', raw)
+        self.assertEqual(json.loads(raw)['groups'], [['g1', '甲'], ['g2', '乙']])
+        got = {s['id']: (s['pinned'], s['group'], s['parent'], s['project']) for s in json.loads(raw)['sessions']}
+        self.assertNotIn('side', got)
+        self.assertEqual(got['top'], (True, '', '', '/x/work'))
+        self.assertEqual(got['kid'], (False, '', 'top', '/x/work'))
+        self.assertEqual(got['grandkid'], (False, '', 'top', '/x/other'))
+        self.assertEqual(got['filed'], (False, 'g1', '', '/x/work'))
+        self.assertEqual(got['orphan'], (False, '', '', '/x/work'))
+        self.assertEqual(got['scratch'][3], '')
+        self.assertIn('loop1', got)  # 互相指着也不会卡住
+
+    def test_unknown_sidebar_format_keeps_the_list(self):
+        app_session('app1')
+        with open(library.APP_CONFIG, 'w') as f:
+            json.dump({'preferences': {'epitaxyPrefs': {'dframe-code-sections': {'acc': {'sections': ['new']}}}}}, f)
+        self.addCleanup(os.remove, library.APP_CONFIG)
+        server.hub.library.scan()
+        self.assertEqual((feed()['groups'], session('app1')['project']), ([], '/x/work'))
+
     def test_history_comes_from_the_computer(self):
         app_session('app1')
         write('projects/p/app1.jsonl',

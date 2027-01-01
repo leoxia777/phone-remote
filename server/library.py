@@ -10,6 +10,8 @@ APP_DATA = {
     'win32': os.environ.get('APPDATA', ''),
 }.get(sys.platform, os.path.expanduser('~/.config'))
 APP_DIR = os.environ.get('CLAUDE_SESSIONS_DIR') or os.path.join(APP_DATA, 'Claude', 'claude-code-sessions')
+# 侧栏的分组也在 App 的设置文件里。里面可能有别的工具的密钥，只取分组这几项
+APP_CONFIG = os.path.join(os.path.dirname(APP_DIR), 'claude_desktop_config.json')
 TERMINAL = ('cli', 'claude-vscode')  # 人自己开的；sdk-* 是脚本调用的，不列出来
 MAX_TERMINAL = 100
 EDGE = 64_000            # 找标题时只读文件头尾
@@ -97,16 +99,41 @@ def history(sid):
     return items
 
 
+def sidebar():
+    """自建分组：会话编号 -> 分组编号，以及按侧栏顺序排的 [编号, 名字]。读不到就当没有分组。"""
+    try:
+        with open(APP_CONFIG, encoding='utf-8') as f:
+            prefs = json.load(f)['preferences']['epitaxyPrefs']
+        names, member = {}, {}
+        for part in prefs.get('dframe-code-sections', {}).values():
+            for g in sorted(part['sections'], key=lambda g: g['order']):
+                if g['kind'] == 'manual':
+                    names[g['id']] = str(g['name'])
+        for part in prefs.get('dframe-group-scopes', {}).values():
+            names.update({g['id']: str(g['name']) for g in part['groups']})
+            member.update({k.rpartition(':')[2]: gid for k, gid in part['assignments'].items()})
+        return {k: gid for k, gid in member.items() if gid in names}, [[k, n] for k, n in names.items()]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, []
+
+
+def project_of(path):
+    """会话属于哪个项目文件夹；App 给没选项目的会话建的临时文件夹不算。"""
+    return '' if re.search(r'[/\\]scratch-workspaces[/\\]', path) else re.split(r'[/\\]\.claude[/\\]worktrees[/\\]', path)[0]
+
+
 class Library:
     def __init__(self):
         self.rows = {}
+        self.groups = []
         self.archived = set()
         self.entries = {}  # 会话记录的路径 -> 从哪里开的，只读一次
         self.details = {}  # 路径 -> (修改时间, 标题, 文件夹)
 
     def scan(self):
         """重新扫一遍，返回列表有没有变化。"""
-        app, archived = {}, set()
+        app, archived, by_local = {}, set(), {}
+        member, groups = sidebar()
         for path in glob.glob(os.path.join(APP_DIR, '**', 'local_*.json'), recursive=True):
             try:
                 with open(path, encoding='utf-8') as f:
@@ -115,15 +142,34 @@ class Library:
                 if d.get('isArchived'):
                     archived.add(sid)
                 app[sid] = {'id': sid, 'source': 'app', 'title': d.get('title') or '', 'cwd': d.get('cwd') or '',
-                            'at': (d.get('lastActivityAt') or 0) / 1000, 'local': d.get('sessionId') or ''}
+                            'at': (d.get('lastActivityAt') or 0) / 1000, 'local': d.get('sessionId') or '',
+                            'project': project_of(d.get('originCwd') or d.get('cwd') or ''),
+                            'pinned': bool(d.get('isStarred')), 'group': member.get(d.get('sessionId'), ''),
+                            'parent_local': (d.get('spawnedFrom') or {}).get('sessionId') or '',
+                            'side': bool((d.get('spawnedFrom') or {}).get('btw'))}
+                by_local[app[sid]['local']] = app[sid]
             except (OSError, ValueError, KeyError, TypeError):
                 pass
+        for r in app.values():
+            r['parent'] = self.root(r, by_local, archived)
         rows = [r for sid, r in app.items() if sid not in archived]
         rows += self.terminal(app)
         new = {r['id']: r for r in rows}
-        is_changed = new != self.rows or archived != self.archived
-        self.rows, self.archived = new, archived
+        is_changed = (new, archived, groups) != (self.rows, self.archived, self.groups)
+        self.rows, self.archived, self.groups = new, archived, groups
         return is_changed
+
+    @staticmethod
+    def root(row, by_local, archived):
+        """子会话归到最上面那个会话下；自己置顶或进了分组的、上级已归档的，单独放。"""
+        top, seen = row, set()
+        while not (top['pinned'] or top['group']) and top['local'] not in seen:
+            seen.add(top['local'])
+            up = by_local.get(top['parent_local'])
+            if not up or up['id'] in archived or up['side']:
+                break
+            top = up
+        return '' if top is row else top['id']
 
     def terminal(self, app):
         found = []
@@ -150,7 +196,8 @@ class Library:
             except OSError:
                 continue
             _, title, cwd = self.details[path]
-            rows.append({'id': sid, 'source': 'cli', 'title': title, 'cwd': cwd, 'at': at, 'local': ''})
+            rows.append({'id': sid, 'source': 'cli', 'title': title, 'cwd': cwd, 'at': at, 'local': '',
+                         'project': project_of(cwd), 'pinned': False, 'group': '', 'parent': '', 'side': False})
         return rows
 
     @staticmethod

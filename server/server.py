@@ -223,17 +223,20 @@ class Hub:
     def listed(self):
         """电脑上所有没归档的会话，加上正在运行但还没写进文件的。"""
         rows = self.library.rows
+        shown = [sid for sid, r in rows.items() if not r['side'] or self.is_online(self.sessions.get(sid))]
         extra = [sid for sid, s in self.sessions.items() if sid not in rows and self.is_online(s)]
-        return [self.summary(sid) for sid in [*rows, *extra]]
+        return [self.summary(sid) for sid in [*shown, *extra]]
 
     def summary(self, sid):
         s, row = self.sessions.get(sid) or {}, self.library.rows.get(sid) or {}
         items, is_online = s.get('items', []), self.is_online(s)
         cwd = s.get('cwd') or row.get('cwd', '')
         folder = re.split(r'[/\\]', cwd.rstrip('/\\'))[-1]
+        project = row['project'] if row else library.project_of(cwd)
         last = next((i for i in reversed(items) if i['kind'] in ('user', 'claude')), None)
         return {
-            'id': sid, 'title': row.get('title') or folder or '未命名会话', 'folder': folder,
+            'id': sid, 'title': row.get('title') or folder or '未命名会话',
+            'project': project, 'pinned': row.get('pinned', False), 'group': row.get('group', ''), 'parent': row.get('parent', ''),
             'source': row.get('source') or s.get('source'), 'online': is_online,
             'state': s.get('state', 'idle') if is_online else 'idle',
             'at': max(s.get('at', 0), row.get('at', 0)), 'can_send': is_online or can_wake(row),
@@ -424,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
         with hub.cv:
             sessions = hub.listed()
             out = {
-                'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': sessions,
+                'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': sessions, 'groups': hub.library.groups,
                 'items': [i for x in sessions if x['id'] in hub.sessions
                           for i in hub.sessions[x['id']]['items'] if i['rev'] > after],
             }

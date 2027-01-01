@@ -25,7 +25,13 @@ header{padding:max(12px,env(safe-area-inset-top)) 16px 12px;border-bottom:1px so
 progress{display:block;width:100%;height:5px;margin-top:4px;accent-color:var(--me)}
 main{flex:1;overflow-y:auto}
 #list{margin:0;padding:0;list-style:none}
-#list button{display:block;width:100%;min-height:72px;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--card);text-align:left;font-weight:400}
+#list button{display:block;width:100%;min-height:56px;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--card);text-align:left;font-weight:400}
+#list .head{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px 6px;background:none;font-size:14px;font-weight:600;color:var(--dim)}
+#list .head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .head::before,#list .more::before{content:"";flex:none;width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#list .head[aria-expanded=true]::before,#list .more[aria-expanded=true]::before{transform:rotate(45deg)}
+#list .more{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px 8px 28px;font-size:14px;color:var(--dim)}
+#list .child{padding-left:44px}
 #list .line{display:flex;gap:10px;align-items:baseline}
 #list strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list span{font-size:14px;color:var(--dim);white-space:nowrap}
@@ -57,7 +63,7 @@ main{flex:1;overflow-y:auto}
 .file img{display:block;max-width:100%;max-height:240px;border-radius:8px;margin-bottom:6px}
 .file small{display:block;color:var(--dim);font-size:13px}
 .note{align-self:center;color:var(--dim);font-size:13px;text-align:center}
-#others{margin:12px 16px 0;border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
+#others{margin:12px 16px max(12px,env(safe-area-inset-bottom));border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
 #asks:empty{display:none}
 #asks{padding:12px 16px 0;max-height:55dvh;overflow-y:auto}
 .ask{background:var(--warn-bg);border:1px solid var(--warn);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -125,6 +131,7 @@ $('keep-done').onclick = () => { isKept = true; localStorage.setItem('kept', '1'
 const call = (path, body, more) => fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': KEY }, body: body && JSON.stringify(body), ...more })
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n }
 const setText = (n, text) => { if (n.textContent !== text) n.textContent = text }
+const short = text => text.length > 7 ? text.slice(0, 6) + '…' : text
 const ago = t => { const m = (Date.now() / 1000 - t) / 60; return m < 1 ? '刚刚' : m < 60 ? `${Math.floor(m)} 分钟前` : m < 1440 ? `${Math.floor(m / 60)} 小时前` : m < 43200 ? `${Math.floor(m / 1440)} 天前` : new Date(t * 1000).toLocaleDateString('zh-CN') }
 const size = n => n < 1024 ? `${n} 字节` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`
 const status = s => !s.online ? ago(s.at) : s.asks ? '等你批准' : s.state === 'waiting' ? '等你回电脑处理' : s.state === 'busy' ? '进行中' : '空闲'
@@ -176,25 +183,66 @@ function pickTab() {
   for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.source === tab))
   return sessions.filter(s => s.source === tab)
 }
-let listed = '', order = []   // 列表开着时顺序不变，免得行移动后点错会话
+// 层级和桌面 App 的侧栏一致：置顶、自建分组、项目，子会话收在上级下面
+const saved = name => { try { return new Set(JSON.parse(localStorage.getItem(name))) } catch { return new Set() } }
+const folded = saved('folded'), opened = saved('opened')   // 收起的分组，展开了子会话的会话
+function flip(name, set, id) {
+  set.has(id) ? set.delete(id) : set.add(id)
+  localStorage.setItem(name, JSON.stringify([...set])); renderList()
+}
+const base = path => path.split(/[/\\]/).filter(Boolean)
+function sections(shown) {
+  const at = new Map(shown.map(s => [s.id, s])), out = new Map(), kids = new Map()
+  const names = new Map()   // 不同位置的同名文件夹，前面加上一级的名字
+  for (const s of shown) if (s.project) { const n = base(s.project).at(-1); names.set(n, (names.get(n) || new Set()).add(s.project)) }
+  const project = path => { const parts = base(path); return names.get(parts.at(-1)).size > 1 ? parts.slice(-2).join('/') : parts.at(-1) }
+  out.set('pinned', { name: '置顶', rows: [] })
+  for (const [id, name] of groups) out.set(id, { name, rows: [] })
+  const last = { name: '没有项目', rows: [] }
+  for (const s of order.map(id => at.get(id)).filter(Boolean)) {
+    if (at.has(s.parent)) { kids.set(s.parent, [...(kids.get(s.parent) || []), s]); continue }
+    const key = s.pinned ? 'pinned' : out.has(s.group) ? s.group : s.project
+    if (!key) { last.rows.push(s); continue }
+    if (!out.has(key)) out.set(key, { name: project(s.project), rows: [] })
+    out.get(key).rows.push(s)
+  }
+  out.set('none', last)
+  return { list: [...out].filter(([, x]) => x.rows.length), kids }
+}
+let listed = '', order = [], groups = []   // 列表开着时顺序不变，免得行移动后点错会话
 function renderList() {
   const shown = pickTab()
-  const now = JSON.stringify([boot, tab, shown, Math.floor(Date.now() / 60000)])
+  const now = JSON.stringify([boot, tab, shown, groups, [...folded], [...opened], Math.floor(Date.now() / 60000)])
   if (now === listed) return   // 没变化就不重画，免得吃掉正在点的那一下
   listed = now
-  const keep = document.activeElement?.dataset?.sid
-  const fresh = shown.filter(s => !order.includes(s.id)).sort((a, b) => rank(a) - rank(b) || b.at - a.at)
-  order.push(...fresh.map(s => s.id))
-  const rows = order.map(id => shown.find(s => s.id === id)).filter(Boolean).map(s => {
-    const li = el('li'), b = el('button'), line = el('div', 'line')
-    b.dataset.sid = s.id
+  const keep = document.activeElement?.dataset?.focus
+  order.push(...shown.filter(s => !order.includes(s.id)).sort((a, b) => b.at - a.at).map(s => s.id))
+  const rows = []
+  const add = (id, cls, go, ...parts) => {
+    const li = el('li'), b = el('button', cls)
+    b.dataset.focus = id; b.onclick = go; b.append(...parts); li.append(b); rows.push(li); return b
+  }
+  const session = (s, cls) => {
+    const line = el('div', 'line')
     line.append(el('strong', '', s.title), el('span', !s.online ? '' : rank(s) === 0 ? 'need' : 'on', status(s)))
-    b.append(line, el('p', '', s.last || s.folder))
-    b.onclick = () => { history.pushState({ sid: s.id }, ''); show(s.id) }
-    li.append(b); return li
-  })
+    add(s.id, cls, () => { history.pushState({ sid: s.id }, ''); show(s.id) }, line, ...(s.last ? [el('p', '', s.last)] : [])).dataset.sid = s.id
+  }
+  const { list, kids } = sections(shown)
+  for (const [key, { name, rows: mine }] of list) {
+    const isOpen = !folded.has(key)
+    if (list.length > 1) add('#' + key, 'head', () => flip('folded', folded, key), el('b', '', name), el('span', '', String(mine.length))).setAttribute('aria-expanded', String(isOpen))
+    if (list.length > 1 && !isOpen) continue
+    for (const s of mine) {
+      session(s)
+      const own = kids.get(s.id)
+      if (!own) continue
+      const isShown = opened.has(s.id), need = own.filter(x => x.online && rank(x) === 0).length, busy = own.filter(x => x.online && rank(x) === 1).length
+      add('+' + s.id, 'more', () => flip('opened', opened, s.id), el('span', need ? 'need' : busy ? 'on' : '', `${own.length} 个子会话${need ? `，${need} 个等你处理` : busy ? `，${busy} 个进行中` : ''}`)).setAttribute('aria-expanded', String(isShown))
+      if (isShown) for (const x of own) session(x, 'child')
+    }
+  }
   $('list').replaceChildren(...rows)
-  if (keep) $('list').querySelector(`[data-sid="${CSS.escape(keep)}"]`)?.focus()
+  if (keep) $('list').querySelector(`[data-focus="${CSS.escape(keep)}"]`)?.focus()
   $('empty').hidden = rows.length > 0 || !boot
 }
 function renderLog() {
@@ -228,12 +276,13 @@ function render() {
   setText($('title'), s?.title || '会话')
   const asking = sessions.filter(x => x.online && x.asks).length
   setText($('state'), link || (s ? status(s) : asking ? `${asking} 个等你批准` : ''))
-  $('text').placeholder = s ? `发给「${s.title.length > 7 ? s.title.slice(0, 6) + '…' : s.title}」` : ''   // 全名在页面顶上
+  $('text').placeholder = s ? `发给「${short(s.title)}」` : ''   // 全名在页面顶上
   $('form').hidden = !s?.can_send
   $('closed').hidden = !s || s.can_send
-  const others = sessions.filter(x => x.id !== open && x.online && x.asks).length
-  $('others').hidden = !(inside && others)
-  setText($('others'), `另有 ${others} 个会话等你批准`)
+  // 固定在屏幕底部，收起的分组里有也看得到；放在列表外面，出现时不会把列表推走
+  const waiting = sessions.filter(x => x.id !== open && x.online && x.asks)
+  $('others').hidden = !waiting.length
+  setText($('others'), waiting.length === 1 ? `「${short(waiting[0].title)}」等你批准` : `${inside ? '另有 ' : ''}${waiting.length} 个会话等你批准，看第一个`)
   if (inside) { $('empty').hidden = true; $('text').disabled = $('send').disabled = $('attach').disabled = isSending; renderLog() }
   else { $('asks').replaceChildren(); renderList() }
 }
@@ -260,7 +309,7 @@ async function loop() {
       if (r.status === 403) { KEY = ''; localStorage.removeItem('key'); setText($('login-note'), '原来的链接已经失效，请输入新的连接码'); render(); return }
       const f = await r.json()
       if (f.boot !== boot) { items.clear(); boot = f.boot }
-      rev = f.rev; sessions = f.sessions; link = ''
+      rev = f.rev; sessions = f.sessions; groups = f.groups; link = ''
       let isNewAsk = false
       for (const i of f.items) { if (i.kind === 'ask' && !i.answer && !items.has(i.id)) isNewAsk = true; items.set(i.id, i) }
       const first = new Map(sessions.map(s => [s.id, s.first]))
@@ -273,7 +322,12 @@ async function loop() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) call('/away', {}, { keepalive: true }).catch(() => {}) })
 addEventListener('popstate', e => show(e.state?.sid || null))
 $('back').onclick = () => history.state?.sid ? history.back() : show(null)
-$('others').onclick = () => { history.replaceState(null, ''); show(null) }
+$('others').onclick = () => {
+  const s = sessions.find(x => x.id !== open && x.online && x.asks)
+  if (!s) return
+  open ? history.replaceState({ sid: s.id }, '') : history.pushState({ sid: s.id }, '')
+  show(s.id)
+}
 function drawPicked() {
   $('picked').hidden = !picked.length
   $('picked').replaceChildren(...picked.map(f => {
