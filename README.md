@@ -2,6 +2,8 @@
 
 用手机浏览器跟进电脑上的 Claude Code 会话：看进度、发消息、批准操作、收发文件，回到电脑后在原来的会话里接着用。桌面 App 和终端都支持。
 
+官网：https://phone-remote.nexthubx.io
+
 个人项目，与 Anthropic 无关，也不是官方的 Remote Control。目前是早期版本，只在 macOS 上测试过。
 
 ## 安装
