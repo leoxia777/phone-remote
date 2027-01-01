@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """手机网页和各会话里的 mod 之间的本地服务。只转发，不替用户做任何批准决定。"""
-import glob, hmac, html, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse
+import glob, gzip, hmac, html, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import library, qr
@@ -117,6 +117,7 @@ class Hub:
         self.boot, self.rev, self.next_id = secrets.token_hex(4), 0, 0
         self.sessions, self.usage = {}, []
         self.library, self.phone_seen = library.Library(), 0.0
+        self.rows, self.moved = {}, 0  # 会话编号 -> (列表里这一行, 第几版变的)；成员第几版变的
 
     # 以下方法都在持有 cv 时调用
     def bump(self):
@@ -227,6 +228,17 @@ class Hub:
         extra = [sid for sid, s in self.sessions.items() if sid not in rows and self.is_online(s)]
         return [self.summary(sid) for sid in [*shown, *extra]]
 
+    def changes(self, after):
+        """列表里 after 之后变过的行；有会话增减时，再给出现有的全部编号。外网慢，不能每次都传整个列表。"""
+        now = {r['id']: r for r in self.listed()}
+        is_moved = now.keys() != self.rows.keys()
+        changed = {sid for sid, r in now.items() if sid not in self.rows or self.rows[sid][0] != r}
+        if changed or is_moved:
+            rev = self.bump()
+            self.moved = rev if is_moved else self.moved
+            self.rows = {sid: (r, rev if sid in changed else self.rows[sid][1]) for sid, r in now.items()}
+        return [r for r, rev in self.rows.values() if rev > after], list(now) if self.moved > after else None
+
     def summary(self, sid):
         s, row = self.sessions.get(sid) or {}, self.library.rows.get(sid) or {}
         items, is_online = s.get('items', []), self.is_online(s)
@@ -242,7 +254,7 @@ class Hub:
             'at': max(s.get('at', 0), row.get('at', 0)), 'can_send': is_online or can_wake(row),
             'asks': sum(1 for a in s.get('asks', {}).values() if not a['answer']),
             'last': last['text'][:90] if last else '',
-            'first': items[0]['id'] if items else self.next_id + 1,  # 更早的条目手机应丢弃
+            'first': items[0]['id'] if items else None,  # 更早的条目手机应丢弃；None 是全部丢弃
         }
 
 
@@ -257,13 +269,18 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def reply(self, code, body=b'', kind='text/plain; charset=utf-8'):
+    def reply(self, code, body=b'', kind='text/plain; charset=utf-8', is_page=False):
         body = body.encode() if isinstance(body, str) else body
+        is_packed = is_page and len(body) > 1000 and 'gzip' in self.headers.get('Accept-Encoding', '')
+        if is_packed:
+            body = gzip.compress(body, 6)
         if code >= 400:
             self.close_connection = True
         self.send_response(code)
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))
+        if is_packed:
+            self.send_header('Content-Encoding', 'gzip')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
@@ -288,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition('?')
         if path == '/':
             with open(os.path.join(HERE, 'index.html'), 'rb') as f:
-                return self.reply(200, f.read(), 'text/html; charset=utf-8')
+                return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
         if path.startswith('/file/'):
             return self.send_file(path.split('/')[2:])
         if path == '/mod/next':
@@ -419,20 +436,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def feed(self, q):
         hub.phone_seen = time.time()
-        after = int(q.get('after') or 0) if q.get('boot') == hub.boot else 0
+        is_same, sid = q.get('boot') == hub.boot, q.get('sid')  # sid 是手机正打开的会话，- 是在看列表
+        after = int(q.get('after') or 0) if is_same else 0
+        since = int(q.get('since') or 0) if is_same and sid != '-' else 0  # 这个会话的内容，手机收到了第几版
+        is_behind = sid not in (None, '-') and since < after
         with hub.cv:
-            if after:
+            if after and not is_behind:
                 hub.cv.wait_for(lambda: hub.rev > after, timeout=5)
         time.sleep(0.12)  # 流式文字攒一下再发
         with hub.cv:
-            sessions = hub.listed()
-            out = {
-                'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': sessions, 'groups': hub.library.groups,
-                'items': [i for x in sessions if x['id'] in hub.sessions
-                          for i in hub.sessions[x['id']]['items'] if i['rev'] > after],
-            }
-            body = json.dumps(out, ensure_ascii=False)
-        self.reply(200, body, 'application/json')
+            rows, ids = hub.changes(after if sid else 0)
+            if sid:
+                items = [i for i in (hub.sessions.get(sid) or {'items': []})['items'] if i['rev'] > since]
+            else:  # 更新前就开着的旧页面，要完整的列表和所有会话的内容
+                items = [i for x in rows if x['id'] in hub.sessions for i in hub.sessions[x['id']]['items'] if i['rev'] > after]
+            out = {'boot': hub.boot, 'rev': hub.rev, 'usage': hub.usage, 'sessions': rows, 'ids': ids, 'groups': hub.library.groups, 'items': items}
+            body = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+        self.reply(200, body, 'application/json', is_page=True)
 
     def from_phone(self, path, data):
         sid = str(data.get('sid'))

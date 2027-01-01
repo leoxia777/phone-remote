@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """python3 server/test_server.py"""
-import json, os, shutil, tempfile, threading, time, unittest, urllib.error, urllib.request
+import gzip, json, os, shutil, tempfile, threading, time, unittest, urllib.error, urllib.request
 
 ROOT = tempfile.mkdtemp()
 os.environ.update(PHONE_REMOTE_HOME=f'{ROOT}/home', CLAUDE_PROJECTS_DIR=f'{ROOT}/projects', CLAUDE_SESSIONS_DIR=f'{ROOT}/app')
@@ -186,6 +186,47 @@ class T(unittest.TestCase):
         self.addCleanup(os.remove, library.APP_CONFIG)
         server.hub.library.scan()
         self.assertEqual((feed()['groups'], session('app1')['project']), ([], '/x/work'))
+
+    def test_phone_gets_only_what_it_needs(self):
+        for sid in ('a1', 'b1', 'c1'):
+            app_session(sid)
+        server.hub.library.scan()
+        for sid in ('a1', 'b1'):
+            mod(sid, 'hello', {'cwd': '/x/work', 'entrypoint': 'claude-desktop'})
+            mod(sid, 'event', {'kind': 'user', 'text': f'问 {sid}'})
+        ids = lambda f: sorted(s['id'] for s in f['sessions'])
+        f = feed('?sid=-')
+        self.assertEqual((ids(f), sorted(f['ids']), f['items']), (['a', 'a1', 'b', 'b1', 'c1'],) * 2 + ([],))
+        at = f'?boot={f["boot"]}&after={f["rev"]}'
+        mod('b1', 'event', {'kind': 'user', 'text': '又问'})
+        g = feed(at + '&sid=-')
+        self.assertEqual((ids(g), g['ids'], g['items']), (['b1'], None, []))
+        # 打开 a1：内容全给，不等新消息，也不带别的会话的内容
+        began = time.time()
+        h = feed(f'?boot={g["boot"]}&after={g["rev"]}&sid=a1&since=0')
+        self.assertLess(time.time() - began, 2)
+        self.assertEqual(([i['text'] for i in h['items'] if i['kind'] == 'user'], h['sessions']), (['问 a1'], []))
+        # 切走再切回，只补中间漏掉的
+        mod('a1', 'event', {'kind': 'user', 'text': '漏掉的'})
+        k = feed(f'?boot={h["boot"]}&after={feed()["rev"]}&sid=a1&since={h["rev"]}')
+        self.assertEqual([i['text'] for i in k['items']], ['漏掉的'])
+        # 归档的从列表消失；电脑服务重启后从头给
+        app_session('c1', isArchived=True)
+        server.hub.library.scan()
+        self.assertEqual(sorted(feed(f'?boot={k["boot"]}&after={k["rev"]}&sid=-')['ids']), ['a', 'a1', 'b', 'b1'])
+        self.assertEqual(ids(feed(f'?boot=old&after=999&sid=a1&since=999')), ['a', 'a1', 'b', 'b1'])
+        self.assertEqual(len([i for i in feed()['items'] if i['kind'] == 'user']), 4)  # 更新前就开着的旧页面
+
+    def test_pages_are_compressed(self):
+        for path in ('/', '/feed?sid=-'):
+            for n in range(30):
+                app_session(f's{n}')
+            server.hub.library.scan()
+            r = urllib.request.Request(BASE + path, headers={'X-Key': server.PHONE_KEY, 'Accept-Encoding': 'gzip'})
+            with urllib.request.urlopen(r, timeout=10) as got:
+                body = got.read()
+                self.assertEqual(got.headers['Content-Encoding'], 'gzip')
+            self.assertEqual(gzip.decompress(body).decode()[:1], '<' if path == '/' else '{')
 
     def test_history_comes_from_the_computer(self):
         app_session('app1')

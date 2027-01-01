@@ -107,6 +107,8 @@ const FROM = { phone: '手机', composer: '电脑', sdk: '电脑', peer: '其他
 const ANSWERS = { allow: '你在手机上同意了', deny: '你在手机上拒绝了', timeout: '手机没有回应，请在电脑上确认', elsewhere: '已在电脑上处理' }
 let boot = '', rev = 0, sessions = [], link = '', picked = [], isSending = false
 let open = history.state?.sid || null     // 正在看的会话
+const rows = new Map(), got = new Map()   // 会话 -> 列表里的一行；会话 -> 内容收到了第几版
+let waitingFeed = null
 const items = new Map()                   // 条目 id -> 条目
 const nodes = new Map()                   // 条目 id -> 当前会话里的节点
 
@@ -275,7 +277,7 @@ function render() {
   $('usage').hidden = inside
   setText($('title'), s?.title || '会话')
   const asking = sessions.filter(x => x.online && x.asks).length
-  setText($('state'), link || (s ? status(s) : asking ? `${asking} 个等你批准` : ''))
+  setText($('state'), link || (s && !got.has(open) ? '正在读取…' : s ? status(s) : asking ? `${asking} 个等你批准` : ''))
   $('text').placeholder = s ? `发给「${short(s.title)}」` : ''   // 全名在页面顶上
   $('form').hidden = !s?.can_send
   $('closed').hidden = !s || s.can_send
@@ -290,6 +292,7 @@ function show(sid) {
   order = []; listed = ''
   open = sid; picked = []; drawPicked(); nodes.clear(); $('log').replaceChildren(); $('asks').replaceChildren(); $('text').value = ''
   render(); $('main').scrollTop = sid ? $('main').scrollHeight : 0
+  if (sid) waitingFeed?.abort()   // 不等上一次请求，马上要这个会话的内容
   if (sid) call('/open', { sid }).catch(() => {})   // 没在运行的会话，让电脑去读历史
 }
 function drawUsage(usage) {
@@ -305,18 +308,26 @@ async function loop() {
   for (;;) {
     await visible()
     try {
-      const r = await call(`/feed?boot=${boot}&after=${rev}`)
+      const asked = open
+      waitingFeed = new AbortController()
+      const r = await call(`/feed?boot=${boot}&after=${rev}&sid=${asked || '-'}&since=${got.get(asked) || 0}`, null, { signal: waitingFeed.signal })
       if (r.status === 403) { KEY = ''; localStorage.removeItem('key'); setText($('login-note'), '原来的链接已经失效，请输入新的连接码'); render(); return }
       const f = await r.json()
-      if (f.boot !== boot) { items.clear(); boot = f.boot }
-      rev = f.rev; sessions = f.sessions; groups = f.groups; link = ''
-      let isNewAsk = false
-      for (const i of f.items) { if (i.kind === 'ask' && !i.answer && !items.has(i.id)) isNewAsk = true; items.set(i.id, i) }
+      if (f.boot !== boot) { items.clear(); rows.clear(); got.clear(); boot = f.boot }
+      const asksBefore = new Map(sessions.map(s => [s.id, s.asks]))
+      for (const s of f.sessions) rows.set(s.id, s)
+      if (f.ids) { const now = new Set(f.ids); for (const id of rows.keys()) if (!now.has(id)) { rows.delete(id); got.delete(id) } }
+      if (asked) got.set(asked, f.rev)
+      rev = f.rev; sessions = [...rows.values()]; groups = f.groups; link = ''
+      const isNewAsk = sessions.some(s => s.asks > (asksBefore.get(s.id) || 0))
+      for (const i of f.items) items.set(i.id, i)
       const first = new Map(sessions.map(s => [s.id, s.first]))
-      for (const i of items.values()) if (!first.has(i.sid) || i.id < first.get(i.sid)) items.delete(i.id)
+      for (const i of items.values()) if (first.get(i.sid) == null || i.id < first.get(i.sid)) items.delete(i.id)
       if (isNewAsk && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(120)
       drawUsage(f.usage); render()
-    } catch { link = '连不上电脑'; render(); await new Promise(go => setTimeout(go, 2000)) }
+    } catch (e) {
+      if (e.name === 'AbortError') continue
+      link = '连不上电脑'; render(); await new Promise(go => setTimeout(go, 2000)) }
   }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) call('/away', {}, { keepalive: true }).catch(() => {}) })
