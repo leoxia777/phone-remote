@@ -111,7 +111,7 @@ def stamp():
     """服务启动时读的东西：代码、连接页模板、配置、用哪个 Python。index.html 每次打开都重新读，不算。"""
     paths = [p for p in sorted(glob.glob(os.path.join(HERE, '*.py'))) if not os.path.basename(p).startswith('test_')]
     found = hashlib.sha256(f'{sys.executable}\n{HERE}'.encode())
-    for path in [*paths, os.path.join(HERE, 'connect.html'), os.path.join(HOME, 'config.json')]:
+    for path in [*paths, os.path.join(HERE, 'connect.html'), os.path.join(HERE, 'base.css'), os.path.join(HOME, 'config.json')]:
         if os.path.exists(path):
             with open(path, 'rb') as f:
                 found.update(f.read())

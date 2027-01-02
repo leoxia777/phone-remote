@@ -124,6 +124,11 @@ def save_account(data):
     return True
 
 
+def page(name):
+    with open(os.path.join(HERE, name), encoding='utf-8') as f, open(os.path.join(HERE, 'base.css'), encoding='utf-8') as css:
+        return f.read().replace('{{style}}', css.read())
+
+
 def safe_name(name):
     name = re.sub(r'[\x00-\x1f/\\:*?"<>|]', '_', str(name)).strip(' .')
     stem, dot, end = name.rpartition('.')
@@ -428,8 +433,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition('?')
         if path in PAGES:
-            with open(os.path.join(HERE, PAGES[path]), 'rb') as f:
-                return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
+            return self.reply(200, page(PAGES[path]), 'text/html; charset=utf-8', is_page=True)
         if path.startswith('/file/'):
             return self.send_file(path.split('/')[2:])
         if path == '/mod/next':
@@ -753,21 +757,20 @@ def card():
     """手机要打开的网址和登录账号；还差什么就提示先做什么。"""
     place, user = config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST'), account().get('user')
     if not place:
-        return ('<section><h2>先设置 Tailscale</h2><ol><li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>'
+        return ('<section class="card"><h3>先设置 Tailscale</h3><ol><li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>'
                 '<li>对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”，或者自己再运行一次 <code>install.py</code>。</li></ol></section>')
     if not user:
-        return ('<section><h2>先设置登录密码</h2><p>对 Claude 说“设置 phone-remote 密码”，'
+        return ('<section class="card"><h3>先设置登录密码</h3><p>对 Claude 说“设置 phone-remote 密码”，'
                 '或者自己运行 <code>install.py password</code>。</p></section>')
     url = html.escape(page_url(place))
-    return (f'<section><h2>手机打开这个网址</h2><p class="url">{url}</p>{qr.svg(page_url(place))}'
-            f'<p>不想手动输入，就用手机相机扫这个二维码。它只是网址，打开后仍要登录。</p>'
-            f'<h2>登录账号</h2><p class="url">{html.escape(user)}</p><p>密码是你自己设置的那个。</p></section>')
+    return (f'<div class="card link"><div><h3>手机打开这个网址</h3><p class="url">{url}</p>'
+            f'<p class="grey small">不想手动输入，就用手机相机扫二维码。它只是网址，打开后仍要登录。</p>'
+            f'<h3>登录账号</h3><p class="url">{html.escape(user)}</p></div>{qr.svg(page_url(place))}</div>')
 
 
 def write_links():
     """连接页写进用户目录里的文件，不从网络上提供。"""
-    with open(os.path.join(HERE, 'connect.html'), encoding='utf-8') as f:
-        write_private('connect.html', f.read().replace('{{card}}', card()))
+    write_private('connect.html', page('connect.html').replace('{{manage}}', f'http://127.0.0.1:{PORT}/manage').replace('{{card}}', card()))
 
 
 def forget_old_files():

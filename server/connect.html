@@ -4,24 +4,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>连接手机</title>
+<title>连接手机 - phone-remote</title>
 <style>
-:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#66706a;--line:#dde1dc;--yes:#1f5c4a;--no:#a3322a}
-@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#97a29b;--line:#313a35;--yes:#2d7a63;--no:#f08a80}}
-*{box-sizing:border-box}
-body{margin:0 auto;padding:40px 24px;max-width:520px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 4px}h2:first-child{margin-top:0}
-.dim{color:var(--dim)}a{color:inherit}
-section{margin:24px 0;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-section p,section ol{margin:0 0 12px}section ol{padding-left:22px}
-svg{display:block;width:100%;max-width:220px;margin:0 0 12px;border-radius:8px}
-.url{font:600 18px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+{{style}}
 </style>
 </head>
 <body>
+<header class="top"><div class="in bar"><span class="logo">phone-remote</span><a href="https://phone-remote.nexthubx.io/guide/">文档</a></div></header>
+<main class="gate wide">
 <h1>连接手机</h1>
-<p class="dim">手机先连上 Tailscale，再用浏览器打开下面的网址并登录。</p>
+<p class="grey" style="margin-bottom:24px">手机先连上 Tailscale，再用浏览器打开下面的网址并登录。</p>
 {{card}}
-<p class="dim">忘了密码，或者手机丢了：在登录页点“忘记密码”，这台电脑上会打开设置页。重设后，所有手机都要重新登录。</p>
+<p class="grey small" style="margin-top:20px">改密码，或者让其他手机退出：在这台电脑上打开<a href="{{manage}}">管理页</a>。</p>
+</main>
 </body>
 </html>

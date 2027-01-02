@@ -4,86 +4,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>管理</title>
+<title>管理 - phone-remote</title>
 <style>
-:root{--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--dim:#66706a;--line:#dde1dc;--yes:#1f5c4a;--link:#1f5c4a;--no:#a3322a;--warn:#9a5a00}
-@media (prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--ink:#e8ece9;--dim:#97a29b;--line:#313a35;--yes:#2d7a63;--link:#6cc4aa;--no:#f08a80;--warn:#f0b659}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-header{display:flex;align-items:center;gap:10px;min-height:56px;padding:max(6px,env(safe-area-inset-top)) 16px 6px;border-bottom:1px solid var(--line);background:var(--card)}
-header a{display:flex;align-items:center;min-height:44px;margin-left:-12px;padding:0 12px;color:var(--link);font-weight:600;text-decoration:none}
-h1{font-size:17px;margin:0}h2{font-size:17px;margin:0 0 4px}
-main{max-width:520px;margin:0 auto;padding:16px 16px max(32px,env(safe-area-inset-bottom))}
-main>section{margin:0 0 16px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-p{margin:0 0 12px}.dim{color:var(--dim)}
-form{display:flex;flex-direction:column;gap:14px}form p{margin:0}
-label{display:flex;flex-direction:column;gap:4px}
-input{min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;width:100%}
-button{min-height:48px;width:100%;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
-button+button{margin-top:10px}
-button:disabled{opacity:.6}
-#save{background:var(--yes);border-color:var(--yes);color:#fff}
-#leave{border-color:var(--no);color:var(--no)}
-[role=status]{margin:12px 0 0;color:var(--link)}form [role=status]{margin:0}[role=status]:empty{display:none}[role=status].bad{color:var(--no)}
-summary{display:flex;align-items:center;min-height:44px;margin:-10px 0;font-size:17px;font-weight:600;cursor:pointer;list-style:none}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"";width:7px;height:7px;margin-left:auto;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-details[open] summary::after{transform:rotate(225deg)}
-#card section{margin-top:16px}#card h2{font-size:16px}#card ol{margin:0;padding-left:22px}#card a{color:inherit}
-#card svg{display:block;width:100%;max-width:220px;margin:0 0 12px;border-radius:8px}
-.url{font:600 16px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:8px 0 0}dt{color:var(--dim)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+{{style}}
+.page{display:grid;grid-template-columns:200px minmax(0,1fr);gap:64px;padding-top:48px;padding-bottom:80px}
+.toc{align-self:start;position:sticky;top:24px;display:flex;flex-direction:column;padding:16px 20px;border-radius:12px;background:var(--pale)}
+.toc a{padding:6px 0;color:var(--ink);font-size:15px;font-weight:500}
+section+section{margin-top:56px}section>.grey{margin-bottom:20px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}
+.facts dt{color:var(--dim);font-size:15px}.facts dd{margin:4px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}.act>div{flex:1 1 280px}.act>[role=status]{flex-basis:100%}
+#save{justify-self:start}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:28px}.toc{position:static;flex-direction:row;flex-wrap:wrap;padding:8px 20px;column-gap:20px}.toc a{padding:10px 0}section+section{margin-top:44px}}
+@media (max-width:600px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts .card{display:flex;justify-content:space-between;gap:16px;padding:14px 20px;border-bottom-width:0;border-radius:0}.facts .card:first-child{border-radius:12px 12px 0 0}.facts .card:last-child{border-bottom-width:1px;border-radius:0 0 12px 12px}.facts dd{margin:0;font-size:16px}#save,.act button{width:100%}.guide,.toc{display:none}}
 </style>
 </head>
 <body>
-<header><a href="/">返回</a><h1>管理</h1></header>
-<main id="main">
-<section aria-labelledby="h-password"><h2 id="h-password">修改密码</h2>
-<p class="dim">不需要旧密码。保存后这里不用重新登录，其他已登录的手机和浏览器都会退出。</p>
-<form id="form">
+<header class="top"><div class="in bar"><span class="logo">phone-remote</span><a class="guide" href="https://phone-remote.nexthubx.io/guide/">文档</a><a id="leave" href="/manage" hidden>退出登录</a></div></header>
+<main class="gate" id="signin" hidden>
+<h1>登录管理页</h1>
+<p class="grey">账号和密码，与手机登录用的相同。</p>
+<form id="login">
+<label>账号<input id="name" name="username" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required></label>
+<label>密码<input id="pass" name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
+<p id="login-note" role="alert"></p>
+<button class="main" id="enter">登录</button>
+<button type="button" class="plain" id="forgot">忘记密码</button>
+</form>
+</main>
+<div class="in page" id="page" hidden>
+<nav class="toc" aria-label="目录"><a href="#service">运行状态</a><a href="#connect">连接手机</a><a href="#account">账号和密码</a><a href="#devices">已登录的设备</a></nav>
+<main>
+<section id="service"><h1>运行状态</h1>
+<p class="grey">这台电脑上的 phone-remote 服务。</p>
+<dl class="facts"><div class="card"><dt>服务</dt><dd id="state">正在连接</dd></div><div class="card"><dt>已连上的会话</dt><dd id="sessions">–</dd></div><div class="card"><dt>版本</dt><dd id="version">–</dd></div></dl></section>
+<section id="connect"><h2>连接手机</h2>
+<p class="grey">手机先连上 Tailscale，再用浏览器打开这个网址并登录。</p>
+<div id="card"></div></section>
+<section id="account"><h2>账号和密码</h2>
+<p class="grey">不需要旧密码。保存后这里不用重新登录，其他手机和浏览器都会退出。</p>
+<div class="card"><form id="form">
 <label>账号<input id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required></label>
 <label>新密码，至少 8 位<input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
 <label>再输一次新密码<input id="again" type="password" autocomplete="new-password" maxlength="200" required></label>
 <p id="password-note" role="status"></p>
-<button id="save">保存新密码</button>
-</form></section>
-<section aria-labelledby="h-phones"><h2 id="h-phones">登录状态</h2>
-<p class="dim">手机丢了就修改密码，旧手机会一起退出。下面的按钮只退出登录，不改密码。</p>
-<button id="kick">让其他手机和浏览器退出</button>
-<button id="leave">退出当前登录</button>
-<p id="phones-note" role="status"></p></section>
-<section><details><summary>连接另一台手机</summary><div id="card"></div></details></section>
-<section aria-labelledby="h-service"><h2 id="h-service">服务</h2>
-<dl><dt>状态</dt><dd id="service">正在连接</dd><dt>会话</dt><dd id="sessions">–</dd><dt id="version-name">版本</dt><dd id="version">–</dd></dl></section>
+<button class="main" id="save">保存</button>
+</form></div></section>
+<section id="devices"><h2>已登录的设备</h2>
+<p class="grey">手机丢了，请直接修改密码，旧手机会一起退出。</p>
+<div class="card act"><div><h3>让其他设备退出</h3><p class="grey small">只保留当前这个浏览器，密码不变。</p></div><button id="kick">全部退出</button><p id="kick-note" role="status"></p></div></section>
 </main>
+</div>
 <script>
 const $ = id => document.getElementById(id)
 let KEY = localStorage.getItem('key') || ''
-const logout = () => { localStorage.removeItem('key'); location.replace('/') }
-const say = (id, text, isBad) => { $(id).className = isBad ? 'bad' : ''; $(id).textContent = text }
+const say = (id, text, isBad) => { $(id).classList.toggle('bad', Boolean(isBad)); $(id).textContent = text }
+function show(note) {
+  $('signin').hidden = Boolean(KEY); $('page').hidden = $('leave').hidden = !KEY
+  if (!KEY) { say('login-note', note || '', true); $('pass').focus() }
+}
+function logout(note) { KEY = ''; localStorage.removeItem('key'); show(note) }
 let last = Promise.resolve()
 const call = (path, body) => last = last.then(() => send(path, body))   // 一个一个发：改密码会换密钥，后面的要用新的
 async function send(path, body) {
   const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': KEY }, body: body && JSON.stringify(body) }).catch(() => null)
-  if (r?.status === 403) {   // 已经被退出，回登录页；如果是同一浏览器的另一页换了密钥，就用新的
-    localStorage.getItem('key') === KEY ? logout() : location.reload()
-    return new Promise(() => {})
+  if (r?.status === 403) {   // 已经被退出；如果是同一浏览器的另一页换了密钥，就用新的
+    const now = localStorage.getItem('key')
+    now && now !== KEY ? location.reload() : logout('登录已经失效，请重新登录')
   }
-  if (r?.ok && body) { KEY = await r.text(); localStorage.setItem('key', KEY) }   // 改密码和退出其他手机都会返回新密钥
+  if (r?.ok && body) { KEY = await r.text(); localStorage.setItem('key', KEY) }   // 改密码和让其他设备退出都会返回新密钥
   return r
 }
 async function load() {
   const r = await call('/about')
-  if (!r?.ok) { $('service').textContent = '连不上电脑'; return }
+  if (!r?.ok) { $('state').textContent = '连不上电脑'; return }
   const now = await r.json()
-  $('user').value = $('user').value || now.user || 'admin'
+  $('user').value = now.user || 'admin'
   $('card').innerHTML = now.card
-  $('service').textContent = '正在运行'
-  $('sessions').textContent = `共 ${now.total} 个，${now.online} 个已连上`
-  $('version').textContent = now.version
-  $('version').hidden = $('version-name').hidden = !now.version
+  $('state').textContent = '正在运行'
+  $('sessions').textContent = `${now.online} 个，共 ${now.total} 个`
+  $('version').textContent = now.version || '未知'
+}
+$('login').onsubmit = async e => {
+  e.preventDefault()
+  $('enter').disabled = true; say('login-note', '')
+  const r = await fetch('/login', { method: 'POST', body: JSON.stringify({ user: $('name').value, password: $('pass').value }) }).catch(() => null)
+  $('enter').disabled = false
+  if (!r?.ok) return say('login-note', !r ? '连不上电脑' : r.status === 429 ? `输错太多次了，${await r.text()} 分钟后再试` : r.status === 409 ? '还没有设置密码，点“忘记密码”在电脑上设置' : '账号或密码不对', true)
+  KEY = await r.text(); localStorage.setItem('key', KEY)
+  $('pass').value = ''
+  show(); load()
+}
+$('forgot').onclick = async () => {
+  $('forgot').disabled = true
+  const r = await fetch('/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null)
+  $('forgot').disabled = false
+  say('login-note', !r ? '连不上电脑' : r.ok ? '电脑的浏览器里已经打开设置页。设好新密码，再回来登录。'
+    : r.status === 429 ? `刚才已经在电脑上打开过设置页，先去看看。要再打开一次，请等 ${await r.text()} 分钟`
+    : '电脑上打不开浏览器，请在电脑的终端里运行 install.py password', !r?.ok)
 }
 $('form').onsubmit = async e => {
   e.preventDefault()
@@ -94,18 +112,17 @@ $('form').onsubmit = async e => {
   $('save').disabled = false
   if (!r?.ok) return say('password-note', !r ? '连不上电脑，没有保存' : r.status === 400 ? '账号不能有空格，最多 32 个字；密码要 8 到 200 位' : '没有保存，请重试', true)
   $('password').value = $('again').value = ''
-  say('password-note', '密码已修改，其他手机要用新密码重新登录')
+  say('password-note', '已保存，其他设备要用新密码重新登录')
   load()
 }
 $('kick').onclick = async () => {
   $('kick').disabled = true
   const r = await call('/kick', {})
   $('kick').disabled = false
-  if (!r?.ok) return say('phones-note', '连不上电脑，没有退出', true)
-  say('phones-note', '其他手机和浏览器都已退出')
+  say('kick-note', r?.ok ? '其他设备都已退出' : '连不上电脑，没有退出', !r?.ok)
 }
-$('leave').onclick = logout
-KEY ? load() : location.replace('/')
+$('leave').onclick = e => { e.preventDefault(); logout() }
+show(); if (KEY) load()
 </script>
 </body>
 </html>

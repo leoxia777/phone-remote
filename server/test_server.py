@@ -535,6 +535,8 @@ class T(unittest.TestCase):
         self.assertIn('&lt;admin&gt;', page)
         self.assertNotIn(server.PHONE_KEY, page)
         self.assertNotIn('{{', page)
+        for path in server.PAGES:
+            self.assertNotIn('{{', req(path)[1])
         self.assertEqual(req('/connect.html')[0], 404)
 
 
