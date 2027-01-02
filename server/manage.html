@@ -15,12 +15,13 @@ section+section{margin-top:56px}section>.grey{margin-bottom:20px}
 .facts dt{color:var(--dim);font-size:15px}.facts dd{margin:4px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}.act>div{flex:1 1 280px}.act>[role=status]{flex-basis:100%}
 #save{justify-self:start}
+.ready{margin:0 0 32px;padding:16px 20px;border:1px solid var(--green);border-radius:12px;background:var(--pale);font-weight:700}
 @media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:28px}.toc{position:static;flex-direction:row;flex-wrap:wrap;padding:8px 20px;column-gap:20px}.toc a{padding:10px 0}section+section{margin-top:44px}}
 @media (max-width:600px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts .card{display:flex;justify-content:space-between;gap:16px;padding:14px 20px;border-bottom-width:0;border-radius:0}.facts .card:first-child{border-radius:12px 12px 0 0}.facts .card:last-child{border-bottom-width:1px;border-radius:0 0 12px 12px}.facts dd{margin:0;font-size:16px}#save,.act button{width:100%}.guide,.toc{display:none}}
 </style>
 </head>
 <body>
-<header class="top"><div class="in bar"><span class="logo">phone-remote</span><a class="guide" href="https://phone-remote.nexthubx.io/guide/">文档</a><a id="leave" href="/manage" hidden>退出登录</a></div></header>
+<header class="top"><div class="in bar"><span class="logo">phone-remote</span><a class="guide" href="https://phone-remote.nexthubx.io/guide/#admin">文档</a><a id="leave" href="/manage" hidden>退出登录</a></div></header>
 <main class="gate" id="signin" hidden>
 <h1>登录管理页</h1>
 <p class="grey">账号和密码，与手机登录用的相同。</p>
@@ -35,6 +36,7 @@ section+section{margin-top:56px}section>.grey{margin-bottom:20px}
 <div class="in page" id="page" hidden>
 <nav class="toc" aria-label="目录"><a href="#service">运行状态</a><a href="#connect">连接手机</a><a href="#account">账号和密码</a><a href="#devices">已登录的设备</a></nav>
 <main>
+<p class="ready" id="ready" role="status" hidden>密码已保存，这个浏览器已经登录。接下来照下面的“连接手机”，在手机上打开网址并登录。</p>
 <section id="service"><h1>运行状态</h1>
 <p class="grey">这台电脑上的 phone-remote 服务。</p>
 <dl class="facts"><div class="card"><dt>服务</dt><dd id="state">正在连接</dd></div><div class="card"><dt>已连上的会话</dt><dd id="sessions">–</dd></div><div class="card"><dt>版本</dt><dd id="version">–</dd></div></dl></section>
@@ -122,6 +124,8 @@ $('kick').onclick = async () => {
   say('kick-note', r?.ok ? '其他设备都已退出' : '连不上电脑，没有退出', !r?.ok)
 }
 $('leave').onclick = e => { e.preventDefault(); logout() }
+$('ready').hidden = location.search !== '?ready'   // 刚在设置页设好密码
+if (location.search) history.replaceState(null, '', '/manage')
 show(); if (KEY) load()
 </script>
 </body>

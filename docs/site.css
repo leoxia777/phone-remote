@@ -95,6 +95,20 @@ footer{background:var(--ink);color:#FFF}
 .box .send{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#1F5C4A}
 .skills{margin-top:56px}.skill{padding-top:16px;border-top:2px solid var(--ink)}
 
+/* 管理页示意 */
+.ink{background:var(--ink);color:#FFF}.ink .grey,.ink .say{color:#A7B4AE}
+.adm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:64px;align-items:center}
+.adm-list{display:grid;gap:28px}
+.win{border-radius:12px;overflow:hidden;background:#FFF;color:var(--ink);font-size:14px}.win span{color:var(--dim)}
+.win-top{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--hair)}.win .logo{font-size:15px}
+.win-in{display:grid;grid-template-columns:132px minmax(0,1fr);gap:28px;padding:24px}
+.win-toc{align-self:start;display:grid;gap:8px;padding:14px 16px;border-radius:10px;background:var(--pale)}.win-toc span{color:var(--ink)}
+.win-main{display:grid;gap:12px}.win-main .big:not(:first-child){margin-top:10px}
+.win-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.win-facts div,.win-card{display:grid;gap:2px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.win-card .logo+span{margin-top:8px}.win-row{display:flex;justify-content:space-between;align-items:center}.win-row b{color:var(--ink)}
+.win i{flex:none;padding:6px 14px;border:1px solid var(--ink);border-radius:8px;font-style:normal;font-weight:700}
+
 /* 三步开始、常见问题 */
 .pale{background:var(--pale)}
 .ask{display:flex;flex-wrap:wrap;margin-bottom:24px;border:2px solid var(--ink);border-radius:12px;overflow:hidden;background:#FFF}
@@ -159,7 +173,7 @@ pre{margin:12px 0;padding:14px 18px;border-radius:8px;white-space:pre-wrap;overf
 .toc:has(div){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}.toc>div+div{margin-top:0}
 .toc>div:first-child,.toc>div:last-child{grid-column:1/-1}.toc>div:last-child{flex-direction:row;flex-wrap:wrap;column-gap:20px}
 .in{padding-left:20px;padding-right:20px}.bar{grid-template-columns:1fr auto}.cta{display:none}
-.net,.g3,.g4,.pc{grid-template-columns:minmax(0,1fr)}
+.net,.g3,.g4,.pc,.adm{grid-template-columns:minmax(0,1fr)}.adm{gap:40px}.win-toc{display:none}.win-in{grid-template-columns:minmax(0,1fr);padding:20px}
 .lanes{padding:12px 0;grid-template-columns:minmax(0,1fr)}
 .wire{justify-self:center;width:14px;height:56px;background:linear-gradient(#FFF,#FFF) center/2px calc(100% - 16px) no-repeat}
 .wire::before{left:1px;top:0;border:6px solid transparent;border-bottom:10px solid #FFF;border-top:0}

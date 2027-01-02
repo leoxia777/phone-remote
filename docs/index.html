@@ -112,6 +112,32 @@
 </div>
 </section>
 
+<section class="ink" id="admin">
+<div class="in pad">
+<h2>设置都在一个管理页里</h2>
+<p class="sub grey"><span class="keep">设好密码就会自动进入，</span><span class="keep">以后在电脑和手机的浏览器里都能打开。</span></p>
+<div class="adm">
+<div class="adm-list"><div>
+<h3>连接手机</h3>
+<p class="say">手机要打开的网址和二维码都在上面，换手机时也用它。</p></div><div>
+<h3>修改账号和密码</h3>
+<p class="say">不需要旧密码。保存后，其他设备都要用新密码登录。</p></div><div>
+<h3>让其他设备退出</h3>
+<p class="say">点一下，就只保留当前的浏览器。</p></div><div>
+<h3>查看运行状态</h3>
+<p class="say">服务是否正常、连上了几个会话，一眼就能看到。</p></div></div>
+<div class="win" role="img" aria-label="管理页示意：左边是目录，右边是运行状态、手机要打开的网址、账号和密码">
+<div class="win-top"><b class="logo">phone-remote</b><span>退出登录</span></div>
+<div class="win-in"><div class="win-toc"><span>运行状态</span><span>连接手机</span><span>账号和密码</span><span>已登录的设备</span></div>
+<div class="win-main"><strong class="big">运行状态</strong>
+<div class="win-facts"><div><span>服务</span><b>正在运行</b></div><div><span>已连上的会话</span><b>3 个，共 12 个</b></div></div>
+<strong class="big">连接手机</strong>
+<div class="win-card"><span>手机打开这个网址</span><b class="logo">http://100.64.0.5:18787</b><span>登录账号</span><b class="logo">admin</b></div>
+<div class="win-card win-row"><span><b>让其他设备退出</b></span><i>全部退出</i></div></div></div></div>
+</div>
+</div>
+</section>
+
 <section class="pale" id="start">
 <div class="in pad">
 <h2>三步开始</h2>
@@ -126,10 +152,10 @@
 <p class="say">Claude 会装好 Tailscale 和 phone-remote，不用你找安装包、敲命令。</p></li>
 <li class="step">
 <h3>2. 电脑：登录和设密码</h3>
-<p class="say">Claude 停下来时，由你授权、登录 Tailscale，并设置手机登录密码。</p></li>
+<p class="say">Claude 停下来时，由你授权、登录 Tailscale，并设置登录密码。保存后会自动进入管理页。</p></li>
 <li class="step">
 <h3>3. 手机：打开网址登录</h3>
-<p class="say">手机连上 Tailscale，登录同一个账号，再用浏览器打开电脑的网址，输入密码。</p></li>
+<p class="say">手机连上 Tailscale，登录同一个账号，再用浏览器打开管理页上显示的网址，输入密码。</p></li>
 </ol>
 <p class="more"><a href="/guide/">阅读完整文档</a></p>
 </div>
@@ -148,9 +174,9 @@
 <details><summary>电脑睡眠后还能用吗？</summary>
 <p>不能。电脑要开机、联网，并且不能睡眠。</p></details>
 <details><summary>手机丢了怎么办？</summary>
-<p>在电脑上对 Claude 说“我的手机丢了，重置 phone-remote”。所有手机会立刻退出，要用新密码重新登录。</p></details>
+<p>在电脑的<a href="/guide/#admin">管理页</a>改一个新密码，其他手机会立刻退出。再到 <a href="https://login.tailscale.com/admin/machines">Tailscale 管理后台</a>移除那部手机，它就连不上你的电脑了。</p></details>
 <details><summary>忘了登录密码怎么办？</summary>
-<p>在登录页点“忘记密码”，电脑上会打开设置页，设一个新的就行。浏览器还登录着的话，也可以在<a href="/guide/#admin">管理页</a>直接改。都不需要旧密码。</p></details>
+<p>在登录页点“忘记密码”，电脑上会打开设置页，设一个新的就行。如果还有浏览器登录着，也可以在它的<a href="/guide/#admin">管理页</a>直接改。都不需要旧密码。</p></details>
 <details><summary>有哪些事只能在电脑上做？</summary>
 <p>Claude 向你提问，或请你确认计划时，需要回电脑处理。</p></details>
 </div>

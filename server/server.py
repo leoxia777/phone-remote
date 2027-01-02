@@ -495,7 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             if not save_account(data):
                 return self.reply(400)
             os.remove(os.path.join(HOME, 'setup.key'))
-            self.reply(200, card())
+            self.reply(200, PHONE_KEY)  # 这个浏览器直接登录，进管理页
 
     def forgot(self):
         """谁都可以点忘记密码，但设置页只在电脑的桌面上打开，凭证不告诉手机。"""

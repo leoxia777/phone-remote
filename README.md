@@ -24,7 +24,7 @@ git clone https://github.com/leoxia777/phone-remote.git ~/.phone-remote/app
 python3 ~/.phone-remote/app/install.py
 ```
 
-Windows 把 `python3` 换成 `py`。自己装的话，先装好 Tailscale 并登录，再运行上面的命令。它会打开设置登录密码的页面；设好后再按下面的[连接手机](#连接手机)操作。
+Windows 把 `python3` 换成 `py`。自己装的话，先装好 Tailscale 并登录，再运行上面的命令。它会打开设置登录密码的页面，设好后自动进入管理页；再按下面的[连接手机](#连接手机)操作。
 
 | 命令 | 作用 |
 |---|---|
@@ -89,7 +89,7 @@ python3 install.py password
 
 1. 电脑：装上 Tailscale 并登录，设置好登录密码。
 2. 手机：装上 Tailscale，登录和电脑相同的账号。每一步的详细说明见[文档](https://phone-remote.nexthubx.io/guide/#phone)。
-3. 手机：用浏览器打开 `http://电脑的 Tailscale 地址:18787`，输入账号和密码。完整的网址和二维码在电脑的连接页上，用 `install.py connect` 打开。
+3. 手机：用浏览器打开 `http://电脑的 Tailscale 地址:18787`，输入账号和密码。完整的网址和二维码在电脑的管理页上，设好密码后会自动打开。
 
 `tailscale.com` 打不开时不影响使用：下载用 [pkgs.tailscale.com/stable](https://pkgs.tailscale.com/stable/)，管理设备用 [login.tailscale.com/admin](https://login.tailscale.com/admin/machines)，这两个通常能直连。
 
@@ -105,7 +105,7 @@ python3 install.py password
 
 ## 安全须知
 
-- 登录后能读所有会话、发消息、批准命令，请设一个别处没用过的密码。电脑上只存密码的哈希；连续输错 5 次，要等 5 分钟。手机丢了就运行 `install.py reset`，所有手机都要重新登录。
+- 登录后能读所有会话、发消息、批准命令，请设一个别处没用过的密码。电脑上只存密码的哈希；连续输错 5 次，要等 5 分钟。手机丢了就在管理页改密码，其他手机会立刻退出；想连收发过的文件副本一起清空，运行 `install.py reset`。
 - 能操作这台电脑，或者拿到已登录手机的人，都能改密码，所以电脑和手机都要有锁屏密码。
 - 能打开登录页的人都能点“忘记密码”，但设置页只在电脑的桌面上打开，凭证不会发给对方；半小时内最多弹 3 次。
 - 本地服务用的是 HTTP，由 Tailscale 负责加密。同一局域网里的设备也能访问到这个端口，要登录才能进，但那条路没有加密，所以只用 Tailscale 地址打开。**不要把端口直接暴露到公网。**

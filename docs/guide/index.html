@@ -24,7 +24,7 @@
 <div><a href="#quick-start"><b>快速开始</b></a></div>
 <div><a href="#computer"><b>电脑端</b></a><a href="#install">1. 让 Claude 安装</a><a href="#you">2. 你要亲自做的事</a><a href="#self">自己安装</a></div>
 <div><a href="#phone"><b>手机端</b></a><a href="#phone-tailscale">3. 连上 Tailscale</a><a href="#login">4. 打开网址并登录</a></div>
-<div><a href="#use"><b>日常使用</b></a><a href="#manage">更换和维护</a><a href="#security">安全</a><a href="#troubleshoot">常见排错</a><a href="#commands">命令</a></div>
+<div><a href="#use"><b>日常使用</b></a><a href="#admin">管理页</a><a href="#manage">更换和维护</a><a href="#security">安全</a><a href="#troubleshoot">常见排错</a><a href="#commands">命令</a></div>
 </nav>
 <main>
 <h1 class="sr">文档</h1>
@@ -91,11 +91,11 @@
 </ol>
 <p>不要打开 Exit Node（出口节点），它会让电脑的所有上网流量绕道。</p></div>
 <div class="card" id="password">
-<h4>设置手机登录密码</h4>
+<h4>设置登录密码</h4>
 <ol>
 <li>电脑的浏览器会打开一个设置页。账号默认是 <code>admin</code>，可以改。</li>
 <li>输入两遍密码，至少 8 位，点“保存”。密码只在这个页面里输入，不要发给 Claude。</li>
-<li>保存后，页面会显示手机要打开的网址。手机端第 4 步要用，先别关。</li>
+<li>保存后会自动进入<a href="#admin">管理页</a>。“连接手机”下面的网址，手机端第 4 步要用。</li>
 </ol></div>
 <div class="card" id="reload">
 <h4>重新打开会话：只有 Windows 和终端要做</h4>
@@ -199,12 +199,12 @@ python3 install.py password</pre></li>
 
 <div class="stage" id="login">
 <h3>4. 打开网址并登录</h3>
-<p>网址在电脑的设置页上。页面已经关掉的，在电脑上对 Claude 说“打开 phone-remote 连接页”。</p>
+<p>网址在电脑的<a href="#admin">管理页</a>上，在“连接手机”下面。页面关掉了，就用电脑的浏览器打开 <a href="http://127.0.0.1:18787/manage">http://127.0.0.1:18787/manage</a>。</p>
 <div class="stack">
 <div class="card">
 <ol>
 <li>确认手机已经连上 Tailscale。用代理 App 的，确认代理 App 开着。</li>
-<li>用手机浏览器打开电脑上显示的网址，形如 <code>http://100.64.0.5:18787</code>。不想手动输入，就用相机扫网址下面的二维码。</li>
+<li>用手机浏览器打开管理页上显示的网址，形如 <code>http://100.64.0.5:18787</code>。不想手动输入，就用相机扫网址下面的二维码。</li>
 <li>输入你设置的账号和密码，点“登录”。浏览器询问是否保存密码时，选择保存。</li>
 <li>在浏览器的分享或菜单里点“添加到主屏幕”，以后从主屏幕打开，不用再登录。</li>
 <li>关掉手机的 Wi-Fi，用流量再打开一次，确认在外面也能用。</li>
@@ -239,6 +239,35 @@ python3 install.py password</pre></li>
 <tr><th scope="row">批准、收发文件</th><td><b class="yes">可以</b></td><td>打开后可以</td><td><b class="yes">可以</b></td><td>不行</td></tr>
 <tr><th scope="row">切换模型和强度</th><td><b class="yes">可以</b></td><td>打开后可以</td><td>只能看</td><td>只能看</td></tr></tbody></table></div></div></div>
 </section>
+<section id="admin">
+<h2>管理页</h2>
+<p class="grey">看连接网址、改密码、让其他设备退出，都在这里。</p>
+<div class="stack">
+<div class="card">
+<h3>打开管理页</h3>
+<ul>
+<li>电脑：用浏览器打开 <a href="http://127.0.0.1:18787/manage">http://127.0.0.1:18787/manage</a>，可以存成书签。</li>
+<li>手机：在平时打开的网址后面加上 <code>/manage</code>。</li>
+</ul>
+<p>用手机登录的账号和密码登录。同一个浏览器里，管理页和会话页只用登录一次。</p></div>
+<div class="card">
+<h3>能做什么</h3><div class="scroll">
+<table class="tb"><tbody>
+<tr><th scope="row" style="width: 32%">运行状态</th><td>看服务是否正常、连上了几个会话</td></tr>
+<tr><th scope="row">连接手机</th><td>看手机要打开的网址、二维码和登录账号</td></tr>
+<tr><th scope="row">账号和密码</th><td>直接改成新的，不需要旧密码。当前浏览器不用重新登录，其他设备都会退出</td></tr>
+<tr><th scope="row">已登录的设备</th><td>让其他设备都退出，密码不变</td></tr></tbody></table></div></div>
+<div class="card" id="forgot">
+<h3>忘了密码</h3>
+<p>如果还有手机或浏览器登录着，在那里打开管理页，直接改成新密码。</p>
+<p>都没有登录时：</p>
+<ol>
+<li>在登录页点“忘记密码”，电脑的浏览器会打开设置页。</li>
+<li>到电脑上输入新密码并保存。</li>
+<li>在手机上用新密码登录。</li>
+</ol>
+<p>第 2 步只能在电脑上做。出远门前，先把密码存进密码管理器。</p></div></div>
+</section>
 <section id="manage">
 <h2>更换和维护</h2>
 <p class="grey">需要时再看，第一次安装不用做。</p>
@@ -249,18 +278,6 @@ python3 install.py password</pre></li>
 <li>在新手机上<a href="#phone-tailscale">连上 Tailscale</a>。</li>
 <li>用浏览器打开和旧手机一样的网址，<a href="#login">输入账号和密码</a>。</li>
 </ol></div>
-<div class="card" id="forgot">
-<h3>忘了密码，或想换密码</h3>
-<ul>
-<li>手机或电脑的浏览器还登录着：在那里打开<a href="#admin">管理页</a>，输入新密码并保存，不需要旧密码。</li>
-<li>都没有登录：在登录页点“忘记密码”，电脑的浏览器会打开设置页。到电脑上输入新密码并保存，再回手机登录。</li>
-</ul>
-<p>改完后，其他手机和浏览器都会退出，要用新密码重新登录。</p>
-<p>人在外面、又没有一部手机还登录着，就要等回到电脑前才能重设。出远门前，先把密码存进密码管理器。</p></div>
-<div class="card" id="admin">
-<h3>打开管理页</h3>
-<p>在电脑的浏览器打开 <code>http://127.0.0.1:18787/manage</code>，用手机登录的账号和密码登录。手机上也能用，在平时打开的网址后面加上 <code>/manage</code>。</p>
-<p>可以查看服务是否正常、看连接新手机用的网址和二维码、修改账号和密码，以及让其他设备退出。</p></div>
 <div class="card">
 <h3>更新</h3>
 <p>在电脑上，把安装时那句话再发给 Claude 一次。已经登录的手机不用重新登录。</p></div>
@@ -282,7 +299,7 @@ python3 install.py password</pre></li>
 <p>知道密码、又能连到你电脑的人，就能看你的会话、发消息和批准操作。电脑上存的不是密码原文。连续输错 5 次，要等 5 分钟才能再试。</p></div>
 <div class="card">
 <h3>给手机和电脑设好锁屏密码</h3>
-<p>拿到已登录的手机，或者能操作这台电脑的人，不需要旧密码就能改密码。</p>
+<p>拿到已登录的手机，或者能操作这台电脑的人，不需要旧密码就能在管理页改密码。</p>
 <p>任何能打开登录页的人都能点“忘记密码”，但设置页只会在你的电脑上打开，对方看不到，也改不了密码。电脑上突然出现这个页面、又不是你点的，直接关掉就行。</p></div>
 <div class="card">
 <h3>不要把电脑的端口开放到公网</h3>
@@ -290,9 +307,10 @@ python3 install.py password</pre></li>
 <div class="card">
 <h3>手机丢了</h3>
 <ol>
-<li>在电脑上对 Claude 说“我的手机丢了，重置 phone-remote”，或者自己运行 <code>install.py reset</code> <a href="#commands">命令</a>。所有手机会立刻退出，你再设一个新密码，在还用的手机上重新登录。</li>
-<li>打开 <a href="https://login.tailscale.com/admin/machines">Tailscale 管理后台</a>，移除丢失的那部手机。</li>
-</ol></div></div>
+<li>在电脑上打开<a href="#admin">管理页</a>，改成新密码。其他手机会立刻退出，在还用的手机上用新密码重新登录。</li>
+<li>打开 <a href="https://login.tailscale.com/admin/machines">Tailscale 管理后台</a>，移除丢失的那部手机，它就连不上你的电脑了。</li>
+</ol>
+<p>想把收发过的文件副本也清空，在电脑上对 Claude 说“我的手机丢了，重置 phone-remote”。之后要再设一次密码。</p></div></div>
 </section>
 <section id="troubleshoot">
 <h2>常见排错</h2>
@@ -301,10 +319,10 @@ python3 install.py password</pre></li>
 <details><summary>手机打不开页面</summary><div>
 <ol>
 <li>确认电脑和手机上的 Tailscale 都已连接，登录的是同一个账号。用代理 App 的，看代理 App 里的 Tailscale。</li>
-<li>确认手机打开的地址和电脑连接页上显示的一样。</li>
-<li>在电脑上运行 <code>install.py status</code> <a href="#commands">命令</a>，看服务是否正在运行。</li>
+<li>确认手机打开的地址，和电脑<a href="#admin">管理页</a>上显示的一样。</li>
+<li>电脑上的管理页也打不开，说明服务没有运行。在电脑上把安装时那句话再发给 Claude 一次。</li>
 </ol></div></details>
-<details><summary>电脑的页面上没有网址，只显示“先设置 Tailscale”</summary><div>
+<details><summary>管理页上没有网址，只显示“先设置 Tailscale”</summary><div>
 <p>还没有填电脑的 Tailscale 地址。先在电脑上登录 Tailscale，再对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”。</p></div></details>
 <details><summary>手机突然要求重新登录</summary><div>
 <p>密码被改过，有人在管理页让其他手机退出，或者浏览器清除了数据。输入现在的账号和密码就行，忘了密码就<a href="#forgot">重设</a>。</p></div></details>
@@ -355,7 +373,7 @@ python3 install.py password</pre></li>
 <tbody>
 <tr><th scope="row"><code>install.py</code></th><td>安装或更新</td></tr>
 <tr><th scope="row"><code>install.py status</code></th><td>查看运行状态</td></tr>
-<tr><th scope="row"><code>install.py connect</code></th><td>在电脑上打开连接页，看手机要打开的网址</td></tr>
+<tr><th scope="row"><code>install.py connect</code></th><td>不登录，直接看手机要打开的网址</td></tr>
 <tr><th scope="row"><code>install.py password</code></th><td>设置或重设登录密码，重设后所有手机都要重新登录</td></tr>
 <tr><th scope="row"><code>install.py reload</code></th><td>重新加载安装前就开着的 App 会话，只支持 macOS</td></tr>
 <tr><th scope="row"><code>install.py away 地址</code></th><td>自动查到的 Tailscale 地址不对时，手动填</td></tr>

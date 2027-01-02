@@ -431,7 +431,7 @@ class T(unittest.TestCase):
         login = lambda user, password: req('/login', {'user': user, 'password': password})
         self.assertEqual(login('admin', '')[0], 409)
         old = server.PHONE_KEY
-        self.assertEqual(self.set_account('admin', 'correct horse')[0], 200)
+        self.assertEqual(self.set_account('admin', 'correct horse'), (200, old))  # 设置页拿到密钥，直接进管理页
         self.assertEqual(server.PHONE_KEY, old)                         # 第一次设置，连着的手机不受影响
         self.assertEqual(login(' Admin ', 'correct horse'), (200, old))
         self.assertEqual(login('admin', 'wrong')[0], 403)
