@@ -77,11 +77,14 @@ async function send(path, body) {
   if (r?.ok && body) { KEY = await r.text(); localStorage.setItem('key', KEY) }   // 改密码和让其他设备退出都会返回新密钥
   return r
 }
+let user = ''   // 现在的账号；输入框里正在改的不覆盖
 async function load() {
   const r = await call('/about')
   if (!r?.ok) { $('state').textContent = '连不上电脑'; return }
   const now = await r.json()
-  $('user').value = now.user || 'admin'
+  const isSame = $('user').value === user
+  user = now.user || 'admin'
+  if (isSame) $('user').value = user
   $('card').innerHTML = now.card
   $('state').textContent = '正在运行'
   $('sessions').textContent = `${now.online} 个，共 ${now.total} 个`
@@ -127,6 +130,7 @@ $('leave').onclick = e => { e.preventDefault(); logout() }
 $('ready').hidden = location.search !== '?ready'   // 刚在设置页设好密码
 if (location.search) history.replaceState(null, '', '/manage')
 show(); if (KEY) load()
+window.onfocus = () => { if (KEY) load() }   // 切回来时更新网址和会话数
 </script>
 </body>
 </html>

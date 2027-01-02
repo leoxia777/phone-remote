@@ -22,8 +22,8 @@
 <div class="in doc">
 <nav class="toc" aria-label="目录">
 <div><a href="#quick-start"><b>快速开始</b></a></div>
-<div><a href="#computer"><b>电脑端</b></a><a href="#install">1. 让 Claude 安装</a><a href="#you">2. 你要亲自做的事</a><a href="#self">自己安装</a></div>
-<div><a href="#phone"><b>手机端</b></a><a href="#phone-tailscale">3. 连上 Tailscale</a><a href="#login">4. 打开网址并登录</a></div>
+<div><a href="#computer"><b>电脑端</b></a><a href="#install">1. 让 Claude 安装</a><a href="#you">2. 你要亲自做的事</a><a href="#self">自己安装</a><a href="#https">可选：用 HTTPS 打开</a></div>
+<div><a href="#phone"><b>手机端</b></a><a href="#phone-tailscale">3. 连上 Tailscale</a><a href="#login">4. 打开网址并登录</a><a href="#region">特别说明：iPhone 搜不到 Tailscale</a></div>
 <div><a href="#use"><b>日常使用</b></a><a href="#admin">管理页</a><a href="#manage">更换和维护</a><a href="#security">安全</a><a href="#troubleshoot">常见排错</a><a href="#commands">命令</a></div>
 </nav>
 <main>
@@ -50,7 +50,7 @@
 
 <section id="computer">
 <h2>电脑端</h2>
-<p class="grey">这两步都在电脑上做。电脑要能运行 Claude Code，桌面 App 或终端都可以。</p>
+<p class="grey">第 1、2 步都在电脑上做。电脑要能运行 Claude Code，桌面 App 或终端都可以。</p>
 <div class="stage" id="install">
 <h3>1. 让 Claude 安装</h3>
 <p>在电脑上打开 Claude Code，新建一个会话，发送这句话：</p>
@@ -139,6 +139,63 @@ python3 server/mod.py install
 python3 install.py password</pre></li>
 <li>退出终端里的会话，再用 <code>claude --resume</code> 打开。</li>
 </ol></div></details></div></div>
+<div class="stage" id="https">
+<h3>可选：用 HTTPS 打开</h3>
+<p>默认的网址是 http 开头，浏览器会显示“不安全”。Tailscale 已经全程加密，不做这一步也可以放心用。想去掉这个提示，做完前面的安装再来做。</p>
+<div class="stack">
+<ol class="cells">
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>Tailscale 控制台</strong><span>示意图</span></div>
+<dl><div><dt>Machines</dt><dd></dd></div><div><dt class="do">DNS</dt><dd class="do">打开这一页</dd></div><div><dt>Settings</dt><dd></dd></div>
+</dl></div><div>
+<h4>1. 打开控制台的 DNS 页</h4>
+<p class="say">用浏览器打开 <a href="https://login.tailscale.com/admin/dns">login.tailscale.com/admin/dns</a>，登录和电脑相同的账号。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>MagicDNS</strong><span>示意图</span></div>
+<dl><div><dt class="do">Enable MagicDNS</dt><dd class="do">点它</dd></div><div><dt>Disable MagicDNS</dt><dd>已经开着，不用动</dd></div>
+</dl></div><div>
+<h4>2. 确认 MagicDNS 开着</h4>
+<p class="say">找到 MagicDNS 一栏。按钮是 Enable MagicDNS 就点一下；是 Disable MagicDNS，说明已经开着。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>HTTPS Certificates</strong><span>示意图</span></div>
+<dl><div><dt class="do">Enable HTTPS</dt><dd class="do">点它，再确认</dd></div><div><dt>Disable HTTPS</dt><dd>已经开着，不用动</dd></div>
+</dl></div><div>
+<h4>3. 开启 HTTPS 证书</h4>
+<p class="say">在同一页找到 HTTPS Certificates 一栏，点 Enable HTTPS。它会提醒你：电脑名和 Tailscale 网络名会写进公开的证书记录。别人能看到名字，但访问不了。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>电脑上的 Claude</strong><span>示意图</span></div>
+<dl><div><dt class="do">你发送</dt><dd class="do">开启 HTTPS</dd></div><div><dt>得到</dt><dd>https:// 开头的网址</dd></div>
+</dl></div><div>
+<h4>4. 让 Claude 在电脑上启用</h4>
+<p class="say">控制台只负责发证书，还要在电脑上启用，新网址才能打开。对 Claude 说“按安装说明给 phone-remote 开启 HTTPS”。</p></div></li>
+</ol>
+<div class="card">
+<h4>换好以后</h4>
+<ul>
+<li>做完第 4 步，<a href="#admin">管理页</a>上“连接手机”的网址和二维码会自动换成 <code>https://my-mac.example.ts.net</code> 这样的形式。</li>
+<li>只在控制台里开启，没做第 4 步，网址不会变。</li>
+<li>第一次打开要等一分钟左右，超时就再刷新一次。</li>
+<li>之前已经在用的手机，原来 <code>100.</code> 开头的网址还能用。想换成新网址，就打开它重新登录，并重新添加到主屏幕。</li>
+</ul></div>
+<details><summary>不用 Claude，自己运行命令</summary><div>
+<p>先做完上面的第 1 到 3 步。</p>
+<p>macOS，在终端里：</p>
+<ol>
+<li>查看有没有别的程序在用，显示 <code>No serve config</code> 才继续：<pre>/Applications/Tailscale.app/Contents/MacOS/Tailscale serve status</pre></li>
+<li>启用：<pre>/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 18787</pre></li>
+<li>打开<a href="#admin">管理页</a>，“连接手机”下面会自动换成 https:// 开头的网址。</li>
+</ol>
+<p>Windows，在 PowerShell 里，做法相同：</p>
+<pre>tailscale serve status
+tailscale serve --bg 18787</pre>
+<p>Linux 的两条命令前面都要加 <code>sudo</code>。Linux 用 Docker 运行，不会自动换网址，要把第二条命令显示的网址填到 <code>.env</code> 里的 <code>PHONE_REMOTE_HOST=</code> 后面，再运行 <code>docker compose up -d</code>。</p>
+<p>只用 <code>serve</code>，不要用 <code>funnel</code>，它会把页面公开到整个互联网。</p></div></details>
+<details><summary>换回原来的网址</summary><div>
+<p>对 Claude 说“关闭 phone-remote 的 HTTPS，换回原来的地址”。管理页上会自动换回原来的网址，手机也要改用它。</p></div></details></div></div>
 </section>
 
 <section id="phone">
@@ -152,7 +209,8 @@ python3 install.py password</pre></li>
 <table class="tb"><thead>
 <tr><th scope="col" style="width: 58%">你的手机</th><th scope="col" style="width: 42%">做法</th></tr></thead>
 <tbody>
-<tr><th scope="row">安卓</th><td><a href="#android">安卓手机</a></td></tr>
+<tr><th scope="row">安卓，不需要一直开代理</th><td><a href="#android">安卓手机</a></td></tr>
+<tr><th scope="row">安卓，要一直开着代理</th><td><a href="#proxy">用代理 App 连接</a></td></tr>
 <tr><th scope="row">iPhone，不需要一直开代理</th><td><a href="#iphone">iPhone</a></td></tr>
 <tr><th scope="row">iPhone，要一直开着代理</th><td><a href="#proxy">用代理 App 连接</a></td></tr></tbody></table></div>
 <div class="card" id="android">
@@ -165,37 +223,30 @@ python3 install.py password</pre></li>
 <li>点 <b>Log in</b>，在打开的网页里登录和电脑<b>相同</b>的账号。</li>
 <li>看到 <b>Connected</b>，并且列表里有你的电脑，就是连上了。</li>
 </ol>
-<p>安卓同一时间只能开一个 VPN。用手机连接电脑时，要先关掉代理 App。</p></div>
+<p>连接电脑时，不能同时开着代理 App。</p></div>
 <div class="card" id="iphone">
 <h4>iPhone</h4>
 <ol>
-<li>在 App Store 搜索 <b>Tailscale</b> 并下载。搜不到的，看下面的<a href="#region">切换 Apple 账户</a>。需要 iOS 16 或更高版本。</li>
+<li>在 App Store 搜索 <b>Tailscale</b> 并下载。搜不到的，看<a href="#region">特别说明</a>。需要 iOS 16 或更高版本。</li>
 <li>打开 Tailscale，点 <b>Get Started</b>。</li>
 <li>询问是否添加 VPN 配置时，点“允许”，再输入锁屏密码。询问是否发送通知时，也点“允许”，登录快过期时它会提醒你。</li>
 <li>点 <b>Log in</b>，在打开的网页里登录和电脑<b>相同</b>的账号。</li>
 <li>看到 <b>Connected</b>，并且列表里有你的电脑，就是连上了。</li>
 </ol></div>
-<div class="card" id="region">
-<h4>iPhone 搜不到 Tailscale：切换 Apple 账户</h4>
-<p>中国大陆区的 App Store 里没有 Tailscale。你需要有一个其他国家或地区的 Apple 账户，临时换过去下载：</p>
-<ol>
-<li>打开“设置”，点最上面的姓名，进入“媒体与购买项目”，点“退出登录”。</li>
-<li>再点“媒体与购买项目”，登录其他国家或地区的 Apple 账户。</li>
-<li>在 App Store 下载 Tailscale。</li>
-<li>用同样的方法退出，换回中国大陆区账户。</li>
-<li>回到上面 <a href="#iphone">iPhone</a> 的第 2 步，继续设置。</li>
-</ol>
-<p>只切换“媒体与购买项目”，不要退出 iCloud。换回来后 Tailscale 可以继续用，以后更新它时，要再换到下载时用的账户。</p></div>
 <div class="card" id="proxy">
-<h4>iPhone，要一直开着代理</h4>
-<p>iPhone 同一时间只能开一个 VPN，打开 Tailscale App，代理就会断开。所以<b>不要装 Tailscale App</b>，改用代理 App 里内置的 Tailscale，两样就能同时用。选择你的代理 App：</p>
+<h4>要一直开着代理</h4>
+<p>安卓和 iPhone 都一样，同一时间只能开一个 VPN，打开 Tailscale App，代理就会断开。所以<b>不要装 Tailscale App</b>，改用代理 App 里内置的 Tailscale，两样就能同时用。选择你的代理 App：</p>
 <div class="scroll">
 <table class="tb"><thead>
-<tr><th scope="col" style="width: 30%">代理 App</th><th scope="col" style="width: 36%">需要的版本</th><th scope="col" style="width: 34%">设置方法</th></tr></thead>
+<tr><th scope="col" style="width: 36%">代理 App</th><th scope="col" style="width: 34%">需要的版本</th><th scope="col" style="width: 30%">设置方法</th></tr></thead>
 <tbody>
-<tr><th scope="row">Stash</th><td>3.6 或更高</td><td><a href="/guide/proxy/#stash">查看步骤</a></td></tr>
-<tr><th scope="row">Surge</th><td>iOS 版 5.21 或更高</td><td><a href="/guide/proxy/#surge">查看步骤</a></td></tr>
-<tr><th scope="row">Shadowrocket</th><td>2.2.89 或更高</td><td><a href="/guide/proxy/#shadowrocket">查看步骤</a></td></tr></tbody></table></div></div></div></div>
+<tr><th scope="row">安卓：FlClash</th><td>0.9.6 或更高</td><td><a href="/guide/proxy/#flclash">查看步骤</a></td></tr>
+<tr><th scope="row">安卓：Clash Meta</th><td>2.11.33 或更高</td><td><a href="/guide/proxy/#clash-meta">查看步骤</a></td></tr>
+<tr><th scope="row">安卓：v2rayNG</th><td>没有内置</td><td><a href="/guide/proxy/#v2rayng">换个办法</a></td></tr>
+<tr><th scope="row">iPhone：Stash</th><td>3.6 或更高</td><td><a href="/guide/proxy/#stash">查看步骤</a></td></tr>
+<tr><th scope="row">iPhone：Surge</th><td>iOS 版 5.21 或更高</td><td><a href="/guide/proxy/#surge">查看步骤</a></td></tr>
+<tr><th scope="row">iPhone：Shadowrocket</th><td>2.2.89 或更高</td><td><a href="/guide/proxy/#shadowrocket">查看步骤</a></td></tr></tbody></table></div>
+<p>你用的代理 App 不在表里：换成表里的一款，或者连接电脑时临时关掉代理，按<a href="#android">安卓手机</a>或 <a href="#iphone">iPhone</a> 的步骤做。</p></div></div></div>
 
 <div class="stage" id="login">
 <h3>4. 打开网址并登录</h3>
@@ -209,6 +260,23 @@ python3 install.py password</pre></li>
 <li>在浏览器的分享或菜单里点“添加到主屏幕”，以后从主屏幕打开，不用再登录。</li>
 <li>关掉手机的 Wi-Fi，用流量再打开一次，确认在外面也能用。</li>
 </ol></div></div></div>
+</section>
+
+<section id="region">
+<h2>特别说明：iPhone 搜不到 Tailscale</h2>
+<p class="grey">只有在 App Store 搜不到 Tailscale 时才看。安卓手机，和用代理 App 连接的 iPhone，都不用看。</p>
+<div class="stack">
+<div class="card">
+<h3>临时切换 Apple 账户</h3>
+<p>中国大陆区的 App Store 里没有 Tailscale。你需要有一个其他国家或地区的 Apple 账户，临时换过去下载：</p>
+<ol>
+<li>打开“设置”，点最上面的姓名，进入“媒体与购买项目”，点“退出登录”。</li>
+<li>再点“媒体与购买项目”，登录其他国家或地区的 Apple 账户。</li>
+<li>在 App Store 下载 Tailscale。</li>
+<li>用同样的方法退出，换回中国大陆区账户。</li>
+<li>回到 <a href="#iphone">iPhone</a> 的第 2 步，继续设置。</li>
+</ol>
+<p>只切换“媒体与购买项目”，不要退出 iCloud。换回来后 Tailscale 可以继续用，以后更新它时，要再换到下载时用的账户。</p></div></div>
 </section>
 
 <section id="use">
@@ -283,12 +351,7 @@ python3 install.py password</pre></li>
 <p>在电脑上，把安装时那句话再发给 Claude 一次。已经登录的手机不用重新登录。</p></div>
 <div class="card">
 <h3>卸载</h3>
-<p>在电脑上运行卸载<a href="#commands">命令</a>，会移除本地服务和 Claude 插件。密码、密钥和收发过的文件还留在 <code>~/.phone-remote</code> 文件夹里，不需要就自己删除。Tailscale 要另外卸载。</p></div>
-<div class="card">
-<h3>换成 HTTPS 地址（可选）</h3>
-<p>浏览器会显示“不安全”，因为地址是 http 开头。Tailscale 已经全程加密，不换也可以放心用。</p>
-<p>想去掉这个提示，在电脑上对 Claude 说“按安装说明给 phone-remote 开启 HTTPS”。地址会变，手机要打开新地址重新登录，并重新添加到主屏幕。</p>
-<p>开启后，电脑名和 Tailscale 网络名会出现在公开的证书记录里。别人能看到名字，但访问不了。</p></div></div>
+<p>在电脑上运行卸载<a href="#commands">命令</a>，会移除本地服务和 Claude 插件。密码、密钥和收发过的文件还留在 <code>~/.phone-remote</code> 文件夹里，不需要就自己删除。Tailscale 要另外卸载。</p></div></div>
 </section>
 <section id="security">
 <h2>安全</h2>

@@ -4,7 +4,7 @@ import contextlib, io, json, os, plistlib, subprocess, sys, tempfile, time, unit
 from unittest import mock
 
 sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import service  # noqa: E402
+import address, service  # noqa: E402
 
 
 class T(unittest.TestCase):
@@ -40,6 +40,37 @@ class T(unittest.TestCase):
             service.uninstall()
             self.assertFalse(os.path.exists(service.STAMP))
 
+    def urls(self, saved, serve, ip='100.64.0.5'):
+        """serve 是 tailscale serve status --json 的输出，None 表示查不到。"""
+        said = {'serve': serve if serve is None or isinstance(serve, str) else json.dumps(serve), 'ip': ip and ip + '\n'}
+        with mock.patch.object(address, 'ask', lambda *args: said[args[0]]):
+            return address.urls(saved, 18787)
+
+    def test_https_is_found_by_itself(self):
+        def serve(place='my-mac.example.ts.net:443', proxy='http://127.0.0.1:18787', path='/', https=True):
+            return {'TCP': {place.split(':')[1]: {'HTTPS': https}}, 'Web': {place: {'Handlers': {path: {'Proxy': proxy}}}}}
+        new, old = 'https://my-mac.example.ts.net', 'http://100.64.0.5:18787'
+        self.assertEqual(self.urls('100.64.0.5', serve()), [new, old])
+        self.assertEqual(self.urls(None, serve()), [new])
+        self.assertEqual(self.urls('100.64.0.5', serve('my-mac.example.ts.net:8443')), [new + ':8443', old])
+        self.assertEqual(self.urls('https://old-name.example.ts.net', serve()), [new, old])   # 电脑改了名
+        # 别的程序在用、只转发一个子路径、没有加密：都不是我们的
+        for other in ({}, serve(proxy='http://127.0.0.1:3000'), serve(path='/x'), serve(https=False), {'Web': {'a:443': {}}}):
+            self.assertEqual(self.urls('100.64.0.5', other), [old])
+            self.assertEqual(self.urls('https://my-mac.example.ts.net', other), [old])        # 填过，后来关了
+        for broken in (None, '', 'not json', '[]'):                                            # 查不到，就照填的来
+            self.assertEqual(self.urls('100.64.0.5', broken), [old])
+            self.assertEqual(self.urls(new, broken, None), [new])
+        self.assertEqual(self.urls('https://phone.example.com/', serve()), ['https://phone.example.com'])  # 自己配的
+        self.assertEqual(self.urls(None, {}), [])
+
+    def test_address_survives_without_tailscale(self):
+        with mock.patch.object(address, 'PATHS', ()), mock.patch.object(address.shutil, 'which', return_value=None):
+            self.assertEqual((address.ip(), address.https(1), address.urls('100.64.0.5', 1)), (None, None, ['http://100.64.0.5:1']))
+        with mock.patch.object(address, 'PATHS', ()), mock.patch.object(address.shutil, 'which', return_value=sys.executable), \
+                mock.patch.object(address.subprocess, 'run', side_effect=subprocess.TimeoutExpired('tailscale', 3)):
+            self.assertIsNone(address.ip())
+
     def test_addresses(self):
         home = tempfile.mkdtemp()
         with mock.patch.dict(os.environ, {'PHONE_REMOTE_HOME': home}):
@@ -47,7 +78,8 @@ class T(unittest.TestCase):
         import install
         there = mock.patch.multiple(install.service, HOME=home, install=lambda: None)
         with there, mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), show_page=lambda: None), \
-                mock.patch.object(server, 'HOME', home), mock.patch.object(server, 'account', lambda: {'user': 'admin'}):
+                mock.patch.object(server, 'HOME', home), mock.patch.object(server, 'account', lambda: {'user': 'admin'}), \
+                mock.patch.object(address, 'ask', lambda *args: None):
             for given, want in (('https://my-mac.example.ts.net/', 'https://my-mac.example.ts.net<'),
                                 ('https://a.example:8443', 'https://a.example:8443<'), ('100.64.0.5', f'http://100.64.0.5:{server.PORT}<')):
                 install.away(given)
@@ -64,14 +96,14 @@ class T(unittest.TestCase):
         home, asked = tempfile.mkdtemp(), []
         account = os.path.join(home, 'account.json')
         with mock.patch.multiple(install.service, HOME=home, install=lambda: None), mock.patch.object(install.mod, 'install', return_value=False), \
-                mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), ACCOUNT=account, tailscale_ip=lambda: '100.64.0.5',
-                                    set_password=lambda: asked.append(1)), contextlib.redirect_stdout(io.StringIO()):
+                mock.patch.multiple(install, CONFIG=os.path.join(home, 'config.json'), ACCOUNT=account, set_password=lambda: asked.append(1)), mock.patch.object(address, 'ip', lambda: '100.64.0.5'), \
+                contextlib.redirect_stdout(io.StringIO()):
             install.install()
             self.assertEqual(install.config(), {'awayHost': '100.64.0.5'})
             with open(os.path.join(home, 'where')) as f:
                 self.assertTrue(os.path.exists(os.path.join(f.read().strip(), 'install.py')))
             open(account, 'w').close()
-            with mock.patch.object(install, 'tailscale_ip', side_effect=AssertionError):  # 填过就不再查
+            with mock.patch.object(address, 'ip', side_effect=AssertionError):  # 填过就不再查
                 install.install()
         self.assertEqual(asked, [1])
 

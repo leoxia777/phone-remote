@@ -5,7 +5,9 @@ from unittest import mock
 
 ROOT = tempfile.mkdtemp()
 os.environ.update(PHONE_REMOTE_HOME=f'{ROOT}/home', CLAUDE_PROJECTS_DIR=f'{ROOT}/projects', CLAUDE_SESSIONS_DIR=f'{ROOT}/app')
-import library, server  # noqa: E402
+import address, library, server  # noqa: E402
+
+address.ask = lambda *args: None  # 不去问这台电脑上真的 Tailscale
 
 httpd = server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
 httpd.daemon_threads = True
@@ -538,6 +540,19 @@ class T(unittest.TestCase):
         for path in server.PAGES:
             self.assertNotIn('{{', req(path)[1])
         self.assertEqual(req('/connect.html')[0], 404)
+
+    def test_address_updates_without_restart(self):
+        self.addCleanup(self.forget_account)
+        self.set_account('admin', 'correct horse')
+        with mock.patch.object(server, 'config', lambda: {'awayHost': '100.64.0.5'}):
+            old = json.loads(phone('/about')[1])['card']
+            with mock.patch.object(address, 'https', lambda port: 'https://my-mac.example.ts.net'):
+                new = json.loads(phone('/about')[1])['card']
+        self.assertIn('class="url">http://100.64.0.5:', old)
+        self.assertIn('class="url">https://my-mac.example.ts.net<', new)
+        self.assertIn('也可以用 http://100.64.0.5:', new)
+        with open(os.path.join(server.HOME, 'connect.html'), encoding='utf-8') as f:
+            self.assertIn(new, f.read())  # 电脑上的连接页一起更新
 
 
 if __name__ == '__main__':

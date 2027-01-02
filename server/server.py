@@ -3,7 +3,7 @@
 import glob, gzip, hashlib, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import library, models, qr
+import address, library, models, qr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 密钥和配置都在用户目录，不进仓库；mod 读的是同一个文件夹
@@ -520,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
         """管理页上显示的内容。"""
         with hub.cv:
             rows = hub.listed()
-        self.reply(200, json.dumps({'user': account().get('user', ''), 'card': card(), 'version': version(), 'total': len(rows),
+        self.reply(200, json.dumps({'user': account().get('user', ''), 'card': write_links(), 'version': version(), 'total': len(rows),
                                     'online': sum(r['online'] for r in rows)}, ensure_ascii=False), 'application/json')
 
     def receive(self, q, is_mod):
@@ -748,29 +748,26 @@ def version():
         return ''
 
 
-def page_url(place):
-    """可以只填 Tailscale 地址，也可以填 tailscale serve 给的 https 网址，它会转发到本机端口。"""
-    return place.rstrip('/') if place.startswith('https://') else f'http://{place}:{PORT}'
-
-
 def card():
     """手机要打开的网址和登录账号；还差什么就提示先做什么。"""
-    place, user = config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST'), account().get('user')
-    if not place:
+    urls, user = address.urls(config().get('awayHost') or os.environ.get('PHONE_REMOTE_HOST'), PORT), account().get('user')
+    if not urls:
         return ('<section class="card"><h3>先设置 Tailscale</h3><ol><li>在电脑上装好 <a href="https://pkgs.tailscale.com/stable/">Tailscale</a> 并登录。</li>'
                 '<li>对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”，或者自己再运行一次 <code>install.py</code>。</li></ol></section>')
     if not user:
         return ('<section class="card"><h3>先设置登录密码</h3><p>对 Claude 说“设置 phone-remote 密码”，'
                 '或者自己运行 <code>install.py password</code>。</p></section>')
-    url = html.escape(page_url(place))
-    return (f'<div class="card link"><div><h3>手机打开这个网址</h3><p class="url">{url}</p>'
+    other = f'<p class="grey small">也可以用 {html.escape(urls[1])}</p>' if urls[1:] else ''
+    return (f'<div class="card link"><div><h3>手机打开这个网址</h3><p class="url">{html.escape(urls[0])}</p>{other}'
             f'<p class="grey small">不想手动输入，就用手机相机扫二维码。它只是网址，打开后仍要登录。</p>'
-            f'<h3>登录账号</h3><p class="url">{html.escape(user)}</p></div>{qr.svg(page_url(place))}</div>')
+            f'<h3>登录账号</h3><p class="url">{html.escape(user)}</p></div>{qr.svg(urls[0])}</div>')
 
 
 def write_links():
-    """连接页写进用户目录里的文件，不从网络上提供。"""
-    write_private('connect.html', page('connect.html').replace('{{manage}}', f'http://127.0.0.1:{PORT}/manage').replace('{{card}}', card()))
+    """连接页写进用户目录里的文件，不从网络上提供。返回其中的连接信息。"""
+    shown = card()
+    write_private('connect.html', page('connect.html').replace('{{manage}}', f'http://127.0.0.1:{PORT}/manage').replace('{{card}}', shown))
+    return shown
 
 
 def forget_old_files():

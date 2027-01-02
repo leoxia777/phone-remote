@@ -94,8 +94,8 @@ python3 install.py password
 `tailscale.com` 打不开时不影响使用：下载用 [pkgs.tailscale.com/stable](https://pkgs.tailscale.com/stable/)，管理设备用 [login.tailscale.com/admin](https://login.tailscale.com/admin/machines)，这两个通常能直连。
 
 - iPhone 用的是中国大陆区账户：App Store 里没有 Tailscale，先换其他地区的账户下载，再换回来，做法见 [INSTALL.md](INSTALL.md#在手机上装-tailscale)。
-- iPhone 要一直开代理：不要装 Tailscale App，改用 Stash、Surge 或 Shadowrocket 内置的，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
-- 可以选择开启手机直接信任的 HTTPS 证书，做法见 [INSTALL.md](INSTALL.md#想用-https可选)。
+- 手机要一直开代理：不要装 Tailscale App，改用代理 App 内置的。安卓用 FlClash 或 Clash Meta，iPhone 用 Stash、Surge 或 Shadowrocket，做法见 [INSTALL.md](INSTALL.md#手机要一直开代理)。
+- 可以选择开启手机直接信任的 HTTPS 证书，在电脑上做，步骤见[文档](https://phone-remote.nexthubx.io/guide/#https)。
 
 换手机时，在新手机上做第 2、3 步。
 
@@ -119,7 +119,7 @@ python3 install.py password
 | 字段 | 默认 | 说明 |
 |---|---|---|
 | `port` | `18787` | 本地服务的端口，改完要重启服务 |
-| `awayHost` | 无 | 电脑的 Tailscale 地址，或完整的 HTTPS 网址，由 `install.py away` 填写 |
+| `awayHost` | 无 | 电脑的 Tailscale 地址，安装时自动填写，也可以用 `install.py away` 改。用 `tailscale serve` 开了 HTTPS 会自动识别，不用填；用别的方式配的 HTTPS，在这里填完整网址 |
 | `asUser` | `false` | 设为 `true` 时，手机消息按你本人的话转达给 Claude，不再注明来自插件。权限确认不受影响 |
 
 环境变量 `PHONE_REMOTE_HOME` 可以换掉 `~/.phone-remote` 这个位置，服务和 Claude Code 两边都要设。

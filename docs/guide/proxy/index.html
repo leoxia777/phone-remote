@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>iPhone 一直开着代理 - phone-remote</title>
-<meta name="description" content="用 Stash、Surge 或 Shadowrocket 内置的 Tailscale，代理和远程控制同时用。">
+<title>手机一直开着代理 - phone-remote</title>
+<meta name="description" content="安卓用 FlClash 或 Clash Meta，iPhone 用 Stash、Surge 或 Shadowrocket 内置的 Tailscale，代理和远程控制同时用。">
 <link rel="canonical" href="https://phone-remote.nexthubx.io/guide/proxy/">
 <link rel="stylesheet" href="/site.css">
 <!-- 字体在后台加载，连不上时用系统字体，不耽误打开页面 -->
@@ -21,14 +21,14 @@
 </header>
 <div class="head"><div class="in child">
 <p class="back"><a href="/guide/#phone-tailscale">返回文档</a></p>
-<h1>iPhone 一直开着代理</h1>
+<h1>手机一直开着代理</h1>
 <p>用代理 App 内置的 Tailscale，代理和远程控制同时用。这是手机端第 3 步的一种做法。</p></div></div>
 <div class="in doc">
-<nav class="toc" aria-label="目录"><a href="#before">开始之前</a><a href="#stash">Stash</a><a href="#surge">Surge</a><a href="#shadowrocket">Shadowrocket</a><a href="#finish">打开网址并登录</a></nav>
+<nav class="toc" aria-label="目录"><a href="#before">开始之前</a><a href="#flclash">安卓：FlClash</a><a href="#clash-meta">安卓：Clash Meta</a><a href="#v2rayng">安卓：v2rayNG</a><a href="#stash">iPhone：Stash</a><a href="#surge">iPhone：Surge</a><a href="#shadowrocket">iPhone：Shadowrocket</a><a href="#finish">打开网址并登录</a></nav>
 <main>
 <section id="before">
 <h2>开始之前</h2>
-<p class="grey">下面三款代理 App，只看你在用的那一款。没有一直开代理的，不用看这一页。</p>
+<p class="grey">只看你在用的那一款。还没选好的，安卓用 FlClash 最省事。没有一直开代理的，不用看这一页。</p>
 <div class="stack">
 <div class="card">
 <h3>电脑上</h3>
@@ -41,8 +41,107 @@
 <li>不要把 Tailscale 选成上网用的节点，其他流量照旧走你原来的代理。</li>
 </ul></div></div>
 </section>
+<section id="flclash">
+<h2>安卓：FlClash</h2>
+<p class="grey">需要 0.9.6 或更高版本。图中只标出要点的内容，位置以 App 为准。</p>
+<ol class="cells">
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>FlClash</strong><span>示意图</span></div>
+<dl><div><dt class="do">版本</dt><dd class="do">0.9.6 或更高</dd></div><div><dt>配置</dt><dd>你自己的订阅</dd></div>
+</dl></div><div>
+<h3>1. 安装或更新 FlClash</h3>
+<p class="say">在<a href="https://github.com/concord-net/FlClash/releases/latest">发布页</a>下载文件名带 <code>android-arm64</code> 的 .apk 并安装。导入你的订阅，确认代理能正常上网。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>工具</strong><span>示意图</span></div>
+<dl><div><dt class="do">Tailscale</dt><dd class="do">进入页面</dd></div><div><dt class="do">启用 Tailscale</dt><dd class="do">开</dd></div><div><dt>认证密钥</dt><dd>不填</dd></div>
+</dl></div><div>
+<h3>2. 启用 Tailscale</h3>
+<p class="say">在“工具”里进入 Tailscale，打开“启用 Tailscale”，其他保持默认。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>仪表盘</strong><span>示意图</span></div>
+<dl><div><dt class="do">启动</dt><dd class="do">开着</dd></div><div><dt class="do">需要登录 Tailscale</dt><dd class="do">登录</dd></div>
+</dl></div><div>
+<h3>3. 登录 Tailscale</h3>
+<p class="say">回到仪表盘，启动 FlClash。出现“需要登录 Tailscale”时点“登录”，在浏览器里登录和电脑相同的账号。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>仪表盘</strong><span>示意图</span></div>
+<dl><div><dt class="do">Tailscale 已连接</dt><dd class="do">完成</dd></div><div><dt>设备列表</dt><dd>有你的电脑</dd></div>
+</dl></div><div>
+<h3>4. 确认已经连上</h3>
+<p class="say">显示“Tailscale 已连接”，并且设备里有你的电脑，就可以了。电脑的地址会自动走 Tailscale，不用加规则。</p></div></li>
+</ol>
+<div class="card gap">
+<h3>打不开电脑的网址时</h3>
+<ul>
+<li>在“工具”的“访问控制”里限制过应用的，要让手机浏览器也走 FlClash。</li>
+<li>放了一段时间后突然打不开，把 FlClash 停止再启动一次。0.9.7 版有用户<a href="https://github.com/concord-net/FlClash/issues/3429">反馈过这个问题</a>。</li>
+</ul></div>
+</section>
+<section id="clash-meta">
+<h2>安卓：Clash Meta</h2>
+<p class="grey">也叫 CMFA，需要 2.11.33 或更高版本。它没有 Tailscale 开关，要改配置文件。不想改文件，就用上面的 FlClash。</p>
+<ol class="cells">
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>Tailscale 管理后台</strong><span>示意图</span></div>
+<dl><div><dt class="do">Settings</dt><dd class="do">Keys</dd></div><div><dt class="do">Auth keys</dt><dd class="do">Generate auth key</dd></div>
+</dl></div><div>
+<h3>1. 生成认证密钥</h3>
+<p class="say">打开 <a href="https://login.tailscale.com/admin/settings/keys">Tailscale 管理后台</a>，登录和电脑相同的账号，生成一个认证密钥。它等同于密码，不要发给别人。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>配置</strong><span>示意图</span></div>
+<dl><div><dt class="do">你的订阅</dt><dd class="do">菜单里点“编辑”</dd></div><div><dt class="do">浏览文件</dt><dd class="do">进入</dd></div><div><dt class="do">配置文件.yaml</dt><dd class="do">菜单里点“导出”</dd></div>
+</dl></div><div>
+<h3>2. 导出现在的配置</h3>
+<p class="say">把正在用的配置导出成文件。里面有你的节点信息，不要发给别人。</p></div></li>
+<li class="cell">
+<pre>proxies:
+  - name: my-tailnet
+    type: tailscale
+    hostname: my-phone
+    auth-key: 换成你的认证密钥
+    udp: true
+
+rules:
+  - IP-CIDR,100.64.0.5/32,my-tailnet,no-resolve</pre><div>
+<h3>3. 修改导出的文件</h3>
+<p class="say">用文本编辑器打开。文件里已经有 <code>proxies:</code> 和 <code>rules:</code> 这两行，把图中各自下面的内容，分别加到它们的最前面，缩进和原来的内容对齐。<code>100.64.0.5</code> 换成你电脑的 Tailscale 地址，就是管理页上 <code>100.</code> 开头的那一串，不带端口。</p></div></li>
+<li class="cell">
+<div class="sketch">
+<div class="sketch-top"><strong>新配置</strong><span>示意图</span></div>
+<dl><div><dt class="do">文件</dt><dd class="do">选择这一种</dd></div><div><dt class="do">浏览文件</dt><dd class="do">进入</dd></div><div><dt class="do">配置文件.yaml</dt><dd class="do">菜单里点“导入”</dd></div><div><dt class="do">保存</dt><dd class="do">再选中它</dd></div>
+</dl></div><div>
+<h3>4. 导入并使用</h3>
+<p class="say">新建一个“文件”类型的配置，导入改好的文件，保存后选中它。保持“规则模式”，在“代理”里重新选好你常用的节点。</p></div></li>
+</ol>
+<div class="card gap">
+<h3>要注意的地方</h3>
+<ul>
+<li>手机上打开 <code>http://100.</code> 开头的网址，不要用 HTTPS 网址。开了 HTTPS 的，<a href="/guide/#admin">管理页</a>上“也可以用”后面就是这个网址。</li>
+<li>第一次打开可能要等十几秒，打不开就再刷新一次。</li>
+<li>这份配置不会跟着订阅自动更新。节点失效后，要从第 2 步重新做一遍。</li>
+<li>导入成功后，删掉手机上导出的文件和改过的文件。</li>
+</ul>
+<p><a href="https://github.com/QianJinGuo/tailscale-clash-android">社区的实测记录</a></p></div>
+</section>
+<section id="v2rayng">
+<h2>安卓：v2rayNG</h2>
+<p class="grey">v2rayNG 没有内置 Tailscale，不能和 Tailscale 同时用。两个办法选一个。</p>
+<div class="stack">
+<div class="card">
+<h3>换成 FlClash</h3>
+<p>在你的代理服务后台复制 Clash 格式的订阅链接，导入 <a href="#flclash">FlClash</a>，再按那里的步骤做。</p></div>
+<div class="card">
+<h3>继续用 v2rayNG，连电脑时切换</h3>
+<p>按<a href="/guide/#android">安卓手机</a>的步骤装好 Tailscale。要连电脑时打开 Tailscale，v2rayNG 会自动断开；用完再打开 v2rayNG。</p></div></div>
+</section>
 <section id="stash">
-<h2>Stash</h2>
+<h2>iPhone：Stash</h2>
 <p class="grey">需要 3.6 或更高版本。截图是英文界面，橙色框是要点或要填的地方。</p>
 <ol class="cells">
 <li class="cell"><div class="shot"><img src="/guide/proxy/stash-1.png" width="591" height="640" loading="lazy" alt="Stash 首页，Override 卡片已打开"><span class="mark" aria-hidden="true" style="left: 3.38%; top: 36.56%; width: 45.69%; height: 29.22%"></span></div><div>
@@ -76,7 +175,7 @@
 </ol>
 </section>
 <section id="surge">
-<h2>Surge</h2>
+<h2>iPhone：Surge</h2>
 <p class="grey">需要 iOS 5.21 或更高版本。图中只标出要填的内容，位置以 App 为准。</p>
 <ol class="cells">
 <li class="cell">
@@ -112,7 +211,7 @@ interactive-login = true</pre><div>
 <p><a class="manual" href="https://manual.nssurge.com/policies/tailscale.html">Surge 官方手册</a></p>
 </section>
 <section id="shadowrocket">
-<h2>Shadowrocket</h2>
+<h2>iPhone：Shadowrocket</h2>
 <p class="grey">需要 2.2.89 或更高版本。图中只标出要填的内容，位置以 App 为准。</p>
 <ol class="cells">
 <li class="cell">

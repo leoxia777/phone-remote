@@ -8,23 +8,24 @@ python3 install.py connect       打开手机连接页，上面有网址和二�
 python3 install.py password      设置或重设手机登录密码，在浏览器里输入；重设后所有手机要重新登录
 python3 install.py reload        让安装前就开着的 App 会话也能用手机操作，安装时会自动做（只支持 macOS）
 python3 install.py away 地址     自动查到的 Tailscale 地址不对时，手动填；填 off 去掉
-                                 开了 HTTPS 就填完整网址，比如 https://my-mac.example.ts.net
+                                 用 tailscale serve 开了 HTTPS 会自动识别，不用填
 python3 install.py reset         手机丢了：换掉密钥和密码，清空收发过的文件副本
 python3 install.py uninstall     移除 mod 和本地服务
 """
-import getpass, json, os, re, secrets, shutil, subprocess, sys, time, urllib.request, webbrowser
+import contextlib, getpass, json, os, re, secrets, shutil, sys, time, urllib.request, webbrowser
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'server'))
 sys.dont_write_bytecode = True
-import mod, reload, service  # noqa: E402
+import address, mod, reload, service  # noqa: E402
 
 PAGE = os.path.join(service.HOME, 'connect.html')
 CONFIG = os.path.join(service.HOME, 'config.json')
 ACCOUNT = os.path.join(service.HOME, 'account.json')
-TAILSCALE = ('/Applications/Tailscale.app/Contents/MacOS/Tailscale', r'C:\Program Files\Tailscale\tailscale.exe')
 
 
 def show_page():
+    with contextlib.suppress(OSError):  # 服务还没起来就算了，它启动时也会写
+        service.ask('/about')  # 让服务按现在的网址重写连接页
     for _ in range(20):  # 服务启动后才会写这个文件
         if os.path.exists(PAGE):
             break
@@ -42,18 +43,6 @@ def write(name, text):
         f.write(text)
 
 
-def tailscale_ip():
-    """这台电脑的 Tailscale 地址；没装、没登录就是 None。"""
-    for path in (shutil.which('tailscale'), *TAILSCALE):
-        if path and os.path.exists(path):
-            try:
-                got = subprocess.run([path, 'ip', '-4'], capture_output=True, text=True, timeout=10).stdout.split()
-            except (OSError, subprocess.TimeoutExpired):
-                continue
-            if got and re.fullmatch(r'100(\.\d{1,3}){3}', got[0]):
-                return got[0]
-
-
 def save_address(host):
     data = config()
     data.pop('awayHost', None)
@@ -69,7 +58,7 @@ def install(is_replace=False):
         if os.path.exists(os.path.join(service.HOME, name)):
             os.remove(os.path.join(service.HOME, name))
     if not config().get('awayHost'):
-        ip = tailscale_ip()
+        ip = address.ip()
         if ip:
             save_address(ip)
             print(f'查到了这台电脑的 Tailscale 地址：{ip}')
@@ -125,7 +114,7 @@ def status():
     service.status()
     if service.is_up():
         rows = service.sessions()
-        print(f"Tailscale 地址：{config().get('awayHost') or '没有填'}")
+        print(f"手机打开的网址：{'，或 '.join(address.urls(config().get('awayHost'), service.port())) or '还没有，先登录 Tailscale，再运行一次 install.py'}")
         print(f"登录密码：{'已设置' if os.path.exists(ACCOUNT) else '还没有设置，运行 install.py password'}")
         print(f"会话：共 {len(rows)} 个，其中 {sum(r['online'] for r in rows)} 个正在运行并已连上")
     mod.status()

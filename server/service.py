@@ -91,13 +91,18 @@ def is_up():
         return False
 
 
-def sessions():
-    """手机上能看到的会话。"""
+def ask(path):
+    """用手机的密钥问本地服务。"""
     with open(os.path.join(HOME, 'phone.key')) as f:
         key = f.read().strip()
-    ask = urllib.request.Request(f'http://127.0.0.1:{port()}/sessions', headers={'X-Key': key})
-    with urllib.request.urlopen(ask, timeout=5) as got:
+    request = urllib.request.Request(f'http://127.0.0.1:{port()}{path}', headers={'X-Key': key})
+    with urllib.request.urlopen(request, timeout=10) as got:
         return json.load(got)
+
+
+def sessions():
+    """手机上能看到的会话。"""
+    return ask('/sessions')
 
 
 def runner():

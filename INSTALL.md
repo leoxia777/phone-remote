@@ -152,12 +152,10 @@ python3 ~/.phone-remote/app/install.py status
 
 | 手机 | 怎么装 |
 |---|---|
-| iPhone，一直开着代理（不管账户是哪个地区） | 不装，用代理 App 内置的，见下面“手机要一直开代理” |
-| 安卓 | 官方安装包：https://pkgs.tailscale.com/stable/#android |
-| iPhone，Apple 账户不是中国大陆区 | 在 App Store 搜索 Tailscale |
-| iPhone，Apple 账户是中国大陆区 | 中国大陆区没有上架，先换其他地区的账户下载，见下面 |
-
-安卓同一时间只能开一个 VPN，连接电脑时要先关掉代理 App。
+| 一直开着代理（安卓和 iPhone 都一样，不管 Apple 账户是哪个地区） | 不装，用代理 App 内置的，见下面“手机要一直开代理” |
+| 安卓，不需要一直开代理 | 官方安装包：https://pkgs.tailscale.com/stable/#android |
+| iPhone，不需要一直开代理，Apple 账户不是中国大陆区 | 在 App Store 搜索 Tailscale |
+| iPhone，不需要一直开代理，Apple 账户是中国大陆区 | 中国大陆区没有上架，先换其他地区的账户下载，见下面 |
 
 中国大陆区账户，请用户自己操作：
 
@@ -186,11 +184,48 @@ python3 ~/.phone-remote/app/install.py status
 
 ### 手机要一直开代理
 
-只适用于 iPhone。它同一时间只能开一个 VPN，开了 Tailscale，代理就会断开。先问用户手机上用的是哪个代理 App，再让它自己连 Tailscale，不用装 Tailscale App。带截图的步骤：https://phone-remote.nexthubx.io/guide/proxy/
+安卓和 iPhone 同一时间都只能开一个 VPN，开了 Tailscale，代理就会断开。先问用户手机上用的是哪个代理 App，再让它自己连 Tailscale，不用装 Tailscale App。用的 App 不在下面时，请用户换成其中一款，或者连接电脑时临时关掉代理、改装 Tailscale App。给用户看的步骤：https://phone-remote.nexthubx.io/guide/proxy/
 
 都做完后再打开网址登录。不要把 Tailscale 选成上网用的节点或出口节点，其他流量照旧走代理。
 
-#### Stash（3.6 或更高版本，已在 iPhone 上实测）
+#### 安卓：FlClash（0.9.6 或更高版本，按发布说明和源码整理，没有实测）
+
+1. 在 https://github.com/concord-net/FlClash/releases/latest 下载文件名带 `android-arm64` 的 .apk，安装并导入自己的订阅。
+2. 在“工具”里进入 Tailscale，打开“启用 Tailscale”，其他保持默认。
+3. 回到仪表盘启动 FlClash，出现“需要登录 Tailscale”时点“登录”，用和电脑相同的账号登录。
+4. 看到“Tailscale 已连接”，并且设备里有这台电脑，就是连上了。
+
+电脑的地址会自动走 Tailscale，不用另写规则。在“访问控制”里限制过应用的，要让手机浏览器也走 FlClash。放一段时间后打不开，停止再启动 FlClash，见 [issue 3429](https://github.com/concord-net/FlClash/issues/3429)。
+
+#### 安卓：Clash Meta（CMFA，2.11.33 或更高版本，按源码和社区实测记录整理，没有实测）
+
+它没有 Tailscale 开关，要改配置文件；用户不想改，就换成 FlClash。认证密钥和配置文件里的节点信息都等同于密码，请用户自己改，不要发到会话里。
+
+1. 在 https://login.tailscale.com/admin/settings/keys 生成认证密钥。
+2. 在“配置”里打开正在用的订阅的菜单，点“编辑”→“浏览文件”，导出 `配置文件.yaml`。
+3. 在文件已有的 `proxies:` 和 `rules:` 下面，分别把这些内容加到最前面，地址换成 `tailscale ip -4` 查到的：
+
+   ```yaml
+   proxies:
+     - name: my-tailnet
+       type: tailscale
+       hostname: my-phone
+       auth-key: 换成你的认证密钥
+       udp: true
+
+   rules:
+     - IP-CIDR,100.64.0.5/32,my-tailnet,no-resolve
+   ```
+
+4. 新建“文件”类型的配置，在“浏览文件”里导入改好的文件，保存并选中，保持规则模式。
+
+手机上用 `http://100.` 开头的网址，不要用 HTTPS 网址。这份配置不会跟着订阅更新。参考[社区的实测记录](https://github.com/QianJinGuo/tailscale-clash-android)。
+
+#### 安卓：v2rayNG
+
+没有内置 Tailscale。请用户用 Clash 格式的订阅链接换成 FlClash，或者装 Tailscale App，连接电脑时再切换过去。
+
+#### iPhone：Stash（3.6 或更高版本，已实测）
 
 1. 把下面的内容存成 `phone-remote.stoverride`，请用户传到手机（Mac 可以用隔空投送），用 Stash 打开并导入。
 
@@ -208,7 +243,7 @@ python3 ~/.phone-remote/app/install.py status
 
 电脑的地址会自动走 Tailscale，不用另写规则。参考 [Stash 文档](https://stash.wiki/proxy-protocols/proxy-types#tailscale)。
 
-#### Surge（iOS 5.21 或更高版本，按官方手册整理，没有实测）
+#### iPhone：Surge（iOS 5.21 或更高版本，按官方手册整理，没有实测）
 
 1. 用的是托管配置（订阅）时不能直接改，先复制成一份本地配置。
 2. 新增一个代理策略，类型选 Tailscale，在它的编辑页面里登录，用和电脑相同的账号。Surge 会自己写好配置，结果类似这样：
@@ -225,7 +260,7 @@ python3 ~/.phone-remote/app/install.py status
 
 电脑的地址会自动走 Tailscale，不用另写规则。参考 [Surge 手册](https://manual.nssurge.com/policies/tailscale.html)。
 
-#### Shadowrocket（2.2.89 或更高版本，按社区手册和用户反馈整理，没有实测）
+#### iPhone：Shadowrocket（2.2.89 或更高版本，按社区手册和用户反馈整理，没有实测）
 
 1. 在“设置”里打开 Tailscale，启用它，用和电脑相同的账号登录；也可以填 Tailscale 管理后台生成的认证密钥。密钥等同于密码，请用户自己填，不要发到会话里。
 2. 编辑正在用的配置，在“通用”的“TUN 旁路路由”里删掉 `100.64.0.0/10`。不删的话，能看到电脑但打不开页面。
@@ -243,7 +278,7 @@ python3 ~/.phone-remote/app/install.py status
 
 先告诉用户：证书记录是公开的，别人能看到电脑名和网络名，但访问不了。用户同意后：
 
-1. 请用户打开 https://login.tailscale.com/admin/dns ，在 HTTPS Certificates 一栏点 Enable HTTPS。
+1. 请用户打开 https://login.tailscale.com/admin/dns ，用和电脑相同的账号登录。先看 MagicDNS 一栏，按钮是 Enable MagicDNS 就点一下；再在 HTTPS Certificates 一栏点 Enable HTTPS 并确认。按钮已经是 Disable 开头的，说明开着，不用动。带示意图的步骤：https://phone-remote.nexthubx.io/guide/#https
 2. 运行 `tailscale serve status`。已经有别的内容在用，就停下来问用户；没有的话运行：
 
    ```bash
@@ -251,17 +286,12 @@ python3 ~/.phone-remote/app/install.py status
    ```
 
    只用 `serve`，不要用 `funnel`，它会把页面公开到整个互联网。
-3. 上一步会给出一个 `https://` 开头的网址，填进去：
-
-   ```bash
-   python3 ~/.phone-remote/app/install.py away https://my-mac.example.ts.net
-   ```
-
-4. 网址变了，请用户在手机上打开新网址重新登录，主屏幕上的旧图标也要重新添加。
+3. 网址会自动识别，不用填。运行 `install.py status`，“手机打开的网址”应该是 `https://` 开头的。用 Docker 运行的查不到，要把网址填到 `.env` 的 `PHONE_REMOTE_HOST=` 后面，再运行 `docker compose up -d`。
+4. 管理页上的网址和二维码也会自动换成新的。原来 `100.` 开头的网址还能用；请用户在手机上打开新网址重新登录，并重新添加主屏幕图标。
 
 第一次打开要等一分钟左右申请证书，超时就再刷新一次。Shadowrocket 还要在规则最前面加一条 `DOMAIN-SUFFIX,ts.net,TAILSCALE`。
 
-不想用了：运行 `tailscale serve --https=443 off`，再用 `install.py away` 填回 `100.` 开头的地址。
+不想用了：运行 `tailscale serve --https=443 off`，网址会自动换回 `100.` 开头的。用 Docker 运行的，要把 `.env` 里的地址改回来。
 
 ### 连得上但很慢
 
