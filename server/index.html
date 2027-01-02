@@ -20,6 +20,7 @@ header{padding:max(12px,env(safe-area-inset-top)) 16px 12px;border-bottom:1px so
 .top h1{font-size:17px;line-height:1.35;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #state{font-size:14px;color:var(--dim);white-space:nowrap}
 #back{min-height:44px;margin:-6px 0 -6px -12px;padding:0 12px;border:0;background:none;color:var(--me);font-size:16px}
+#manage{display:flex;align-items:center;min-height:44px;margin:-6px -12px -6px -4px;padding:0 12px;color:var(--me);font-weight:600;text-decoration:none}
 #usage{display:flex;gap:16px;margin-top:8px;min-height:30px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 #usage div{flex:1}
 progress{display:block;width:100%;height:5px;margin-top:4px;accent-color:var(--me)}
@@ -38,7 +39,7 @@ main{flex:1;overflow-y:auto}
 #list .need{color:var(--warn);font-weight:600}
 #list p{margin:2px 0 0;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list .on{color:var(--me);font-weight:600}
-@media (prefers-color-scheme:dark){#list .on{color:#6cc4aa}}
+@media (prefers-color-scheme:dark){#list .on,#manage,#forgot{color:#6cc4aa}}
 #keep{margin:12px 16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:15px}
 #keep p{margin:0 0 10px}
 #keep .row{flex-wrap:wrap}
@@ -50,8 +51,10 @@ main{flex:1;overflow-y:auto}
 #login{padding:32px 24px;display:flex;flex-direction:column;gap:14px}
 #login h2{margin:0;font-size:20px}
 #login p{margin:0;color:var(--dim)}
+#login p:empty{display:none}
 #login label{display:flex;flex-direction:column;gap:4px}
 #login input{font:inherit;min-height:52px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+#login #forgot{border:0;background:none}
 #login .bad{color:var(--no)}
 #empty{padding:48px 24px;text-align:center;color:var(--dim)}
 #log{padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -108,11 +111,11 @@ textarea{display:block;width:100%;font:inherit;max-height:140px;padding:9px 10px
 </head>
 <body>
 <header>
-  <div class="top"><button id="back" hidden>返回</button><h1 id="title">会话</h1><span id="state" role="status">正在连接</span></div>
+  <div class="top"><button id="back" hidden>返回</button><h1 id="title">会话</h1><span id="state" role="status">正在连接</span><a id="manage" href="/manage" hidden>管理</a></div>
   <div id="usage">额度会在下一次对话后显示</div>
   <div id="tabs" role="tablist" aria-label="会话来源" hidden><button role="tab" data-source="app">桌面 App</button><button role="tab" data-source="cli">终端</button></div>
 </header>
-<main id="main"><form id="login" hidden><h2>登录</h2><label>账号<input id="user" name="username" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required></label><label>密码<input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><button class="yes" id="enter">登录</button><p id="login-note" role="alert"></p><p>忘了密码：在电脑上对 Claude 说“重设 phone-remote 密码”，再回来登录。</p></form><section id="keep" aria-label="保存这个页面" hidden><p id="keep-text"></p><div class="row"><a id="keep-open" class="yes">在浏览器打开</a><button id="keep-copy">复制链接</button><button id="keep-done">知道了</button></div></section><ul id="list"></ul><p id="empty" hidden>电脑上还没有会话。在 Claude App 或终端里开一个，它会出现在这里。</p><div id="log" aria-live="polite" hidden></div></main>
+<main id="main"><form id="login" hidden><h2>登录</h2><label>账号<input id="user" name="username" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required></label><label>密码<input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required></label><button class="yes" id="enter">登录</button><p id="login-note" role="alert"></p><button type="button" id="forgot">忘记密码</button></form><section id="keep" aria-label="保存这个页面" hidden><p id="keep-text"></p><div class="row"><a id="keep-open" class="yes">在浏览器打开</a><button id="keep-copy">复制链接</button><button id="keep-done">知道了</button></div></section><ul id="list"></ul><p id="empty" hidden>电脑上还没有会话。在 Claude App 或终端里开一个，它会出现在这里。</p><div id="log" aria-live="polite" hidden></div></main>
 <button id="others" hidden></button>
 <section id="asks" aria-label="等待批准"></section>
 <p id="closed" hidden>这个会话没开着，只能看。在电脑上打开它，就能从手机发消息。</p>
@@ -153,6 +156,7 @@ $('keep-done').onclick = () => { isKept = true; localStorage.setItem('kept', '1'
 // 地址里带着密钥，添加到主屏幕后才不用再登录；用不到了就去掉
 const hideKey = () => { if (location.hash) history.replaceState(history.state, '', '/') }
 if (isKept) hideKey()
+else if (KEY) history.replaceState(history.state, '', `/#${KEY}`)   // 从管理页回来，或者换过密钥
 
 const call = (path, body, more) => fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': KEY }, body: body && JSON.stringify(body), ...more })
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n }
@@ -299,6 +303,7 @@ function render() {
   if (open && boot && !s) { open = null; history.replaceState(null, '') }
   const inside = Boolean(open), isOut = !KEY
   $('login').hidden = !isOut
+  $('manage').hidden = isOut || inside
   if (isOut) { for (const id of ['back', 'log', 'form', 'closed', 'list', 'keep', 'usage', 'tabs', 'empty', 'others']) $(id).hidden = true; $('asks').replaceChildren(); setText($('title'), '会话遥控'); setText($('state'), ''); return }
   pickTab()
   for (const id of ['back', 'log']) $(id).hidden = !inside
@@ -386,7 +391,10 @@ async function loop() {
       const asked = open
       waitingFeed = new AbortController()
       const r = await call(`/feed?boot=${boot}&after=${rev}&sid=${asked || '-'}&since=${got.get(asked) || 0}`, null, { signal: waitingFeed.signal })
-      if (r.status === 403) { KEY = ''; localStorage.removeItem('key'); setText($('login-note'), '登录已经失效，请重新登录'); render(); return }
+      if (r.status === 403) {
+        const now = localStorage.getItem('key')
+        if (now && now !== KEY) { location.reload(); return }   // 在管理页换过密钥，这一页还拿着旧的
+        KEY = ''; localStorage.removeItem('key'); setText($('login-note'), '登录已经失效，请重新登录'); render(); return }
       const f = await r.json()
       if (f.boot !== boot) { items.clear(); rows.clear(); got.clear(); boot = f.boot }
       const asksBefore = new Map(sessions.map(s => [s.id, s.asks]))
@@ -463,8 +471,17 @@ $('login').onsubmit = async e => {
   $('enter').disabled = false
   if (!r?.ok) { $('login-note').className = 'bad'; setText($('login-note'), !r ? '连不上电脑' : r.status === 429 ? `输错太多次了，${await r.text()} 分钟后再试` : r.status === 409 ? '还没有设置密码，先在电脑上设置' : '账号或密码不对'); return }
   KEY = await r.text(); localStorage.setItem('key', KEY)
-  history.replaceState(history.state, '', isKept ? '/' : `/#${KEY}`)
+  hideKey()
   location.reload()
+}
+$('forgot').onclick = async () => {
+  $('forgot').disabled = true
+  const r = await fetch('/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null)
+  $('forgot').disabled = false
+  $('login-note').className = r?.ok ? '' : 'bad'
+  setText($('login-note'), !r ? '连不上电脑' : r.ok ? '电脑的浏览器里已经打开设置页。到电脑上设好新密码，再回来登录。'
+    : r.status === 429 ? `刚才已经在电脑上打开过设置页，先去看看。要再打开一次，请等 ${await r.text()} 分钟`
+    : '电脑上打不开浏览器，请在电脑的终端里运行 install.py password')
 }
 render(); if (KEY) loop()
 if (KEY && open) call('/open', { sid: open }).catch(() => {})

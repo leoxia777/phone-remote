@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """手机网页和各会话里的 mod 之间的本地服务。只转发，不替用户做任何批准决定。"""
-import glob, gzip, hashlib, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse
+import glob, gzip, hashlib, hmac, html, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import library, models, qr
@@ -18,6 +18,8 @@ MAX_FILE = 200_000_000
 KEEP_FILES = 7 * 86400
 SETTINGS = ('model', 'effort')
 CAN_WAKE = sys.platform in ('darwin', 'win32')
+HAS_DESKTOP = CAN_WAKE or bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))
+PAGES = {'/': 'index.html', '/setup': 'setup.html', '/manage': 'manage.html'}
 # 浏览器能直接看、又不会运行脚本的类型；其他一律只能下载
 PREVIEW = {
     'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp',
@@ -65,6 +67,7 @@ PHONE_KEY = key('phone.key')
 login_lock = threading.Lock()
 TRIES, PAUSE = 5, 300         # 同一台设备连续输错几次，就停几秒不让再试
 SETUP_SECONDS = 1800          # 设置密码的页面多久没用就失效
+ASKS, ASK_GAP = 3, 60         # 忘记密码：半小时内最多在电脑上弹几次页面，两次至少隔几秒
 
 
 class Misses:
@@ -86,6 +89,39 @@ class Misses:
 
 
 misses = Misses()
+asked = []   # 最近几次“忘记密码”的时间
+
+
+def setup_key():
+    """设置密码用的一次性凭证，在用户目录里；没有或过期了就是空的。"""
+    path = os.path.join(HOME, 'setup.key')
+    try:
+        with open(path) as f:
+            return f.read().strip() if time.time() - os.path.getmtime(path) < SETUP_SECONDS else ''
+    except FileNotFoundError:
+        return ''
+
+
+def change_phone_key():
+    """换掉密钥，已经登录的手机全部退出。"""
+    global PHONE_KEY
+    write_private('phone.key', secrets.token_urlsafe(24))
+    PHONE_KEY = key('phone.key')
+
+
+def save_account(data):
+    """保存账号密码，不合格就返回 False。改密码时旧手机全部退出。"""
+    user, password = str(data.get('user', '')).strip(), str(data.get('password', ''))
+    if not re.fullmatch(r'\S{1,32}', user) or not 8 <= len(password) <= 200:
+        return False
+    if account():
+        change_phone_key()
+    salt = secrets.token_hex(16)
+    write_private('account.json', json.dumps({'user': user, 'salt': salt, 'hash': scramble(password, salt)}))
+    misses.by_ip.clear()
+    asked.clear()
+    write_links()
+    return True
 
 
 def safe_name(name):
@@ -391,11 +427,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path, _, query = self.path.partition('?')
-        if path == '/':
-            with open(os.path.join(HERE, 'index.html'), 'rb') as f:
-                return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
-        if path == '/setup':
-            with open(os.path.join(HERE, 'setup.html'), 'rb') as f:
+        if path in PAGES:
+            with open(os.path.join(HERE, PAGES[path]), 'rb') as f:
                 return self.reply(200, f.read(), 'text/html; charset=utf-8', is_page=True)
         if path.startswith('/file/'):
             return self.send_file(path.split('/')[2:])
@@ -406,6 +439,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403)
             with hub.cv:
                 return self.reply(200, json.dumps(hub.listed(), ensure_ascii=False), 'application/json')
+        if path == '/about':
+            return self.about() if self.has(PHONE_KEY) else self.reply(403)
         if path == '/feed':
             q = dict(urllib.parse.parse_qsl(query))
             return self.feed(q) if self.has(PHONE_KEY) else self.reply(403)
@@ -416,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path, _, query = self.path.partition('?')
         is_mod = path.startswith('/mod/')
-        if path not in ('/login', '/setup') and not self.has(MOD_KEY if is_mod else PHONE_KEY):
+        if path not in ('/login', '/setup', '/forgot') and not self.has(MOD_KEY if is_mod else PHONE_KEY):
             return self.reply(403)
         if path in ('/upload', '/mod/file'):
             return self.receive(dict(urllib.parse.parse_qsl(query)), is_mod)
@@ -428,6 +463,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.login(data)
         if path == '/setup':
             return self.set_account(data)
+        if path == '/forgot':
+            return self.forgot()
         self.from_mod(path, data) if is_mod else self.from_phone(path, data)
 
     def login(self, data):
@@ -446,30 +483,41 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(403)
 
     def set_account(self, data):
-        """设置或重设登录账号。凭证由 install.py 写进用户目录，用一次就作废，所以只有能操作这台电脑的人能设。"""
-        global PHONE_KEY
-        path = os.path.join(HOME, 'setup.key')
-        user, password = str(data.get('user', '')).strip(), str(data.get('password', ''))
+        """在电脑上设置或重设登录账号。凭证在用户目录里，用一次就作废，所以只有能操作这台电脑的人能设。"""
         with login_lock:
-            try:
-                with open(path) as f:
-                    want = f.read().strip()
-                is_fresh = time.time() - os.path.getmtime(path) < SETUP_SECONDS
-            except FileNotFoundError:
-                want, is_fresh = '', False
-            if not (want and is_fresh and hmac.compare_digest(str(data.get('key', '')).encode(), want.encode())):
+            want = setup_key()
+            if not (want and hmac.compare_digest(str(data.get('key', '')).encode(), want.encode())):
                 return self.reply(403)
-            if not re.fullmatch(r'\S{1,32}', user) or not 8 <= len(password) <= 200:
+            if not save_account(data):
                 return self.reply(400)
-            if account():  # 改密码：旧手机全部退出
-                write_private('phone.key', secrets.token_urlsafe(24))
-                PHONE_KEY = key('phone.key')
-            salt = secrets.token_hex(16)
-            write_private('account.json', json.dumps({'user': user, 'salt': salt, 'hash': scramble(password, salt)}))
-            os.remove(path)
-            misses.by_ip.clear()
-            write_links()
+            os.remove(os.path.join(HOME, 'setup.key'))
             self.reply(200, card())
+
+    def forgot(self):
+        """谁都可以点忘记密码，但设置页只在电脑的桌面上打开，凭证不告诉手机。"""
+        if self.headers.get('Content-Type') != 'application/json':
+            return self.reply(400)  # 别的网站发不出这个类型的跨站请求，免得它们让电脑弹页面
+        if not HAS_DESKTOP:
+            return self.reply(501)
+        with login_lock:
+            now = time.time()
+            asked[:] = [t for t in asked if now - t < SETUP_SECONDS]
+            wait = max(asked[-1] + ASK_GAP - now if asked else 0, asked[0] + SETUP_SECONDS - now if len(asked) >= ASKS else 0)
+            if wait > 0:
+                return self.reply(429, str(int(wait / 60) + 1))
+            if not setup_key():  # 还有效就接着用，免得正在填的那一页失效
+                write_private('setup.key', secrets.token_urlsafe(24))
+            if not webbrowser.open(f'http://127.0.0.1:{PORT}/setup?asked#{setup_key()}'):
+                return self.reply(501)
+            asked.append(now)
+        self.reply(200)
+
+    def about(self):
+        """管理页上显示的内容。"""
+        with hub.cv:
+            rows = hub.listed()
+        self.reply(200, json.dumps({'user': account().get('user', ''), 'card': card(), 'version': version(), 'total': len(rows),
+                                    'online': sum(r['online'] for r in rows)}, ensure_ascii=False), 'application/json')
 
     def receive(self, q, is_mod):
         """收文件。手机一次传完；mod 每次只能读几 MB，带着上次返回的 id 接着传。"""
@@ -591,6 +639,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/away':  # 页面切到后台，批准立刻只走电脑
             hub.phone_seen = 0.0
             return self.reply(200)
+        if path in ('/password', '/kick'):  # 已登录的手机本来就能让 Claude 操作电脑，不再问旧密码；它自己换上新密钥，不用重新登录
+            with login_lock:
+                if path == '/kick':
+                    change_phone_key()
+                elif not save_account(data):
+                    return self.reply(400)
+                return self.reply(200, PHONE_KEY)
         if path == '/open':
             return self.reply(200) if self.open(sid) else self.reply(404)
         if path == '/send':
@@ -678,6 +733,15 @@ def write_private(name, text):
                 return
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f:
         f.write(text)
+
+
+def version():
+    path = os.path.join(os.path.dirname(HERE), 'plugin', '.claude-plugin', 'plugin.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)['version']
+    except FileNotFoundError:
+        return ''
 
 
 def page_url(place):

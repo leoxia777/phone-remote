@@ -454,6 +454,46 @@ class T(unittest.TestCase):
         self.assertEqual(self.set_account('admin', 'long enough')[0], 200)
         self.assertEqual(self.set_account('admin', 'long enough', key=None)[0], 403)  # 凭证只能用一次
 
+    def test_forgot_opens_the_page_only_on_the_computer(self):
+        self.addCleanup(self.forget_account)
+        self.addCleanup(server.asked.clear)
+        opened = []
+        ask = lambda kind='application/json': req('/forgot', {}, headers={'Content-Type': kind})
+        with mock.patch.object(server, 'HAS_DESKTOP', True), mock.patch.object(server.webbrowser, 'open', lambda url: not opened.append(url)):
+            self.assertEqual(ask('text/plain')[0], 400)                   # 别的网站能发的请求
+            self.assertEqual(ask(), (200, ''))                            # 手机拿不到凭证
+            self.assertEqual(ask(), (429, '1'))
+            with mock.patch.object(server, 'ASK_GAP', 0):
+                self.assertEqual([ask()[0] for _ in range(3)], [200, 200, 429])
+            self.assertEqual((len(opened), len(set(opened))), (3, 1))     # 正在填的那一页不会失效
+            key = opened[0].partition('#')[2]
+            self.assertEqual(req('/setup', {'key': key, 'user': 'admin', 'password': 'long enough'})[0], 200)
+            self.assertEqual(ask()[0], 200)                               # 设好了就重新计数
+            self.assertNotIn(key, opened[-1])
+        server.asked.clear()
+        with mock.patch.object(server, 'HAS_DESKTOP', False):
+            self.assertEqual(ask()[0], 501)
+
+    def test_manage_page(self):
+        self.addCleanup(self.forget_account)
+        self.set_account('admin', 'correct horse')
+        for path, body in (('/about', None), ('/password', {'user': 'x', 'password': 'long enough'}), ('/kick', {})):
+            self.assertEqual(req(path, body)[0], 403)
+            self.assertEqual(req(path, body, server.MOD_KEY)[0], 403)
+        about = json.loads(phone('/about')[1])
+        self.assertEqual((about['user'], about['online'], about['total']), ('admin', 2, 2))
+        self.assertRegex(about['version'], r'^\d+\.\d+')
+        self.assertNotIn(server.PHONE_KEY, json.dumps(about))
+        old = server.PHONE_KEY
+        self.assertEqual(phone('/password', {'user': 'admin', 'password': 'short'})[0], 400)
+        self.assertEqual(server.PHONE_KEY, old)
+        code, new = phone('/password', {'user': 'leo', 'password': 'another one'})
+        self.assertEqual((code, new != old, req('/about', key=old)[0], req('/about', key=new)[0]), (200, True, 403, 200))
+        self.assertEqual(req('/login', {'user': 'leo', 'password': 'another one'}), (200, new))
+        code, last = phone('/kick', {})
+        self.assertEqual((code, req('/about', key=new)[0], req('/about', key=last)[0]), (200, 403, 200))
+        self.assertEqual(req('/login', {'user': 'leo', 'password': 'another one'}), (200, last))  # 密码没变
+
     def test_wrong_passwords_pause_sign_in(self):
         self.addCleanup(self.forget_account)
         self.set_account('admin', 'correct horse')

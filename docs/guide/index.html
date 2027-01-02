@@ -251,12 +251,15 @@ python3 install.py password</pre></li>
 </ol></div>
 <div class="card" id="forgot">
 <h3>忘了密码，或想换密码</h3>
-<ol>
-<li>在电脑上对 Claude 说“重设 phone-remote 密码”，电脑的浏览器会打开设置页。</li>
-<li>输入新密码并保存，不需要旧密码。</li>
-<li>所有手机都会退出，用新密码重新登录。</li>
-</ol>
-<p>重设只能在电脑上做。出远门前，先把密码存进密码管理器。没有重设之前，已经登录的手机可以继续用。</p></div>
+<ul>
+<li>手机还登录着：在会话列表右上角点“管理”，输入新密码并保存。不需要旧密码，这部手机不用重新登录。</li>
+<li>手机没有登录：在登录页点“忘记密码”，电脑的浏览器会打开设置页。到电脑上输入新密码并保存，再回手机登录。</li>
+</ul>
+<p>改完后，其他手机都会退出，要用新密码重新登录。</p>
+<p>人在外面、又没有一部手机还登录着，就要等回到电脑前才能重设。出远门前，先把密码存进密码管理器。</p></div>
+<div class="card">
+<h3>管理页能做什么</h3>
+<p>在会话列表右上角点“管理”，可以修改密码、让其他手机退出、查看连接新手机用的网址和二维码，以及查看服务是否正常。电脑也能用：在浏览器打开 <code>http://127.0.0.1:18787</code> 并登录。</p></div>
 <div class="card">
 <h3>更新</h3>
 <p>在电脑上，把安装时那句话再发给 Claude 一次。已经登录的手机不用重新登录。</p></div>
@@ -276,6 +279,10 @@ python3 install.py password</pre></li>
 <div class="card">
 <h3>设一个别处没用过的密码</h3>
 <p>知道密码、又能连到你电脑的人，就能看你的会话、发消息和批准操作。电脑上存的不是密码原文。连续输错 5 次，要等 5 分钟才能再试。</p></div>
+<div class="card">
+<h3>给手机和电脑设好锁屏密码</h3>
+<p>拿到已登录的手机，或者能操作这台电脑的人，不需要旧密码就能改密码。</p>
+<p>任何能打开登录页的人都能点“忘记密码”，但设置页只会在你的电脑上打开，对方看不到，也改不了密码。电脑上突然出现这个页面、又不是你点的，直接关掉就行。</p></div>
 <div class="card">
 <h3>不要把电脑的端口开放到公网</h3>
 <p>不要用内网穿透、路由器端口映射，也不要用 Tailscale 的 Funnel 功能。</p></div>
@@ -299,11 +306,13 @@ python3 install.py password</pre></li>
 <details><summary>电脑的页面上没有网址，只显示“先设置 Tailscale”</summary><div>
 <p>还没有填电脑的 Tailscale 地址。先在电脑上登录 Tailscale，再对 Claude 说“帮我填上 phone-remote 的 Tailscale 地址”。</p></div></details>
 <details><summary>手机突然要求重新登录</summary><div>
-<p>密码被重设过，或者浏览器清除了数据。输入现在的账号和密码就行，忘了密码就<a href="#forgot">重设</a>。</p></div></details>
+<p>密码被改过，有人在管理页让其他手机退出，或者浏览器清除了数据。输入现在的账号和密码就行，忘了密码就<a href="#forgot">重设</a>。</p></div></details>
 <details><summary>提示输错太多次</summary><div>
 <p>连续输错 5 次会暂停登录 5 分钟。等一会儿再试，或者在电脑上<a href="#forgot">重设密码</a>，重设后可以马上登录。</p></div></details>
 <details><summary>设置密码的页面失效了</summary><div>
-<p>这个页面只能用一次，30 分钟内有效。在电脑上对 Claude 说“设置 phone-remote 密码”，会重新打开一个。</p></div></details>
+<p>这个页面只能用一次，30 分钟内有效。在登录页再点一次“忘记密码”，或者在电脑上对 Claude 说“设置 phone-remote 密码”，会重新打开一个。</p></div></details>
+<details><summary>点了“忘记密码”，电脑上没有打开页面</summary><div>
+<p>先看电脑是不是锁着屏，页面可能在浏览器的其他窗口里。还是没有，就在电脑上对 Claude 说“重设 phone-remote 密码”。没有桌面的 Linux 和用 Docker 运行的，在终端里运行 <code>install.py password</code> <a href="#commands">命令</a>。</p></div></details>
 <details><summary>能看到会话，但不能发消息</summary><div>
 <p>多半是会话在安装前就开着，还没有重新加载：</p>
 <ul>
